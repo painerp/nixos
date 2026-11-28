@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, osConfig, ... }:
 let
   inherit (lib.generators) mkLuaInline;
 
@@ -21,6 +21,9 @@ let
   # exec dispatcher with a shell command, wrapped in [[...]] to dodge quoting hell
   exec = cmd: "hl.dsp.exec_cmd([[${cmd}]])";
 
+  noctalia = osConfig.modules.hyprland.noctalia.enable;
+  shellExec = ipc: fallback: exec (if noctalia then "noctalia msg ${ipc}" else fallback);
+
   workspaceBinds = builtins.concatLists (
     builtins.genList (
       x:
@@ -42,14 +45,15 @@ in
     (mkBind "SUPER + B" (exec "brave"))
     (mkBind "SUPER + X" (exec "kitty"))
     (mkBind "SUPER + E" (exec "thunar"))
-    # Rofi
-    (mkBind "SUPER + R" (exec "killall rofi || rofi -show drun -theme ~/.config/rofi/themes/rofi.rasi"))
-    (mkBind "SUPER + V" (
-      exec "killall rofi || cliphist list | rofi -dmenu -display-columns 2 -theme .config/rofi/themes/rofi-dmenu.rasi | cliphist decode | wl-copy"
+    # Launcher, clipboard, session menu
+    (mkBind "SUPER + R" (
+      shellExec "panel-toggle launcher" "killall rofi || rofi -show drun -theme ~/.config/rofi/themes/rofi.rasi"
     ))
-    # Lock
+    (mkBind "SUPER + V" (
+      shellExec "panel-toggle clipboard" "killall rofi || cliphist list | rofi -dmenu -display-columns 2 -theme .config/rofi/themes/rofi-dmenu.rasi | cliphist decode | wl-copy"
+    ))
     (mkBind "SUPER + escape" (
-      exec "killall wlogout || wlogout --protocol layer-shell -b 5 -T 400 -B 400"
+      shellExec "panel-toggle session" "killall wlogout || wlogout --protocol layer-shell -b 5 -T 400 -B 400"
     ))
     # Screenshot
     (mkBind "SUPER + SHIFT + S" (
@@ -74,6 +78,10 @@ in
     # Groups
     (mkBind "SUPER + G" "hl.dsp.group.toggle()")
     (mkBind "SUPER + Tab" "hl.dsp.group.next()")
+  ]
+  ++ lib.optionals noctalia [
+    (mkBind "ALT + Tab" (exec "noctalia msg window-switcher hold"))
+    (mkBind "ALT + SHIFT + Tab" (exec "noctalia msg window-switcher hold reverse"))
   ]
   ++ workspaceBinds
   ++ [

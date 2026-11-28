@@ -16,7 +16,6 @@
       ];
       workspaces."6".openWhenEmpty = "bitwarden";
       wayle = {
-        enable = true;
         main-monitor = "eDP-1";
       };
     };

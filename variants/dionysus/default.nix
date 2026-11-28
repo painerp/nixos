@@ -32,7 +32,6 @@
       ];
       workspaces."6".openWhenEmpty = "bitwarden";
       wayle = {
-        enable = true;
         main-monitor = "HDMI-A-1";
         battery = false;
       };

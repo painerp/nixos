@@ -14,8 +14,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    hyprpanel = {
-      url = "github:painerp/HyprPanel";
+    noctalia = {
+      url = "github:noctalia-dev/noctalia";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     apod-wallpaper = {
@@ -69,7 +69,6 @@
       ];
       desktop-overlays = [
         (import ./overlays/btop.nix { })
-        (import ./overlays/hyprpanel.nix { })
         (import ./overlays/tailscale-patch.nix { })
         (import ./overlays/tuxedo-drivers.nix { })
         inputs.llm-agents.overlays.shared-nixpkgs

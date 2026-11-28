@@ -1,5 +1,8 @@
-{ lib, ... }:
+{ lib, osConfig, ... }:
 let
+  noctalia = osConfig.modules.hyprland.noctalia.enable;
+  noctaliaLayers.match.namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$";
+
   floatClass = class: {
     match.class = class;
     float = true;
@@ -79,6 +82,29 @@ in
           48
         ];
         dim_around = true;
+      }
+    )
+  ]
+  ++ lib.optional noctalia (
+    floatClass "dev.noctalia.Noctalia" // { size = "monitor_w*0.5625 monitor_h*0.85"; }
+  );
+
+  wayland.windowManager.hyprland.settings.layer_rule = lib.optionals noctalia [
+    # noctalia animates its own surfaces; hyprland's layer animations on top glitch them
+    (
+      noctaliaLayers
+      // {
+        name = "noctalia-no-anim";
+        no_anim = true;
+      }
+    )
+    (
+      noctaliaLayers
+      // {
+        name = "noctalia-blur";
+        ignore_alpha = 0.5;
+        blur = true;
+        blur_popups = true;
       }
     )
   ];

@@ -1,12 +1,13 @@
-{ lib, ... }:
+{ lib, osConfig, ... }:
 let
   inherit (lib.generators) mkLuaInline;
 
-  startupCommands = [
-    "wl-paste --watch cliphist store"
-    "udiskie &"
-    "vorta -d"
-  ];
+  startupCommands =
+    lib.optional osConfig.modules.hyprland.wayle.enable "wl-paste --watch cliphist store"
+    ++ [
+      "udiskie &"
+      "vorta -d"
+    ];
 
   startupBody = lib.concatMapStringsSep "\n" (cmd: "hl.exec_cmd([[${cmd}]])") startupCommands;
 in

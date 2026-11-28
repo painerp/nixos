@@ -137,7 +137,7 @@
         };
       };
       osd = {
-        monitor = osConfig.modules.hyprland.hyprpanel.main-monitor;
+        monitor = osConfig.modules.hyprland.wayle.main-monitor;
       };
       styling = {
         scale = 0.9;

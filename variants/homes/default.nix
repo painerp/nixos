@@ -30,13 +30,15 @@ in
       if (osConfig.modules.hyprland.enable) then
         [
           ./hyprland
-          ./hypridle.nix
-          ./hyprlock.nix
-          ./hyprpanel.nix
           ./mime.nix
-          ./rofi
+          ./noctalia.nix
           ./thunar.nix
           ./wayle.nix
+        ]
+        ++ lib.optionals osConfig.modules.hyprland.wayle.enable [
+          ./hypridle.nix
+          ./hyprlock.nix
+          ./rofi
           ./wlogout
         ]
       else

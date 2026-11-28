@@ -37,19 +37,9 @@ in
         See https://wiki.hypr.land/configuring/core/rules/workspace-rules/
       '';
     };
-    hyprpanel = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-      };
-      main-monitor = lib.mkOption {
-        type = lib.types.str;
-        default = "*";
-      };
-      battery = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-      };
+    noctalia.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = !cfg.wayle.enable;
     };
     wayle = {
       enable = lib.mkOption {
@@ -91,22 +81,22 @@ in
       systemPackages = [
         libnotify
         wl-clipboard
-        cliphist
-        wlogout
         egl-wayland
         kitty
         udiskie
-        rofi
         pavucontrol
         brightnessctl
         networkmanagerapplet
-        matugen
         pkgs-unstable.grimblast
+      ]
+      ++ lib.optionals cfg.wayle.enable [
+        cliphist
+        wlogout
+        rofi
       ];
       sessionVariables = {
         NIXOS_OZONE_WL = "1";
         SSH_AUTH_SOCK = "$HOME/.bitwarden-ssh-agent.sock";
-        GI_TYPELIB_PATH = "${libgtop}/lib/girepository-1.0:${glib}/lib/girepository-1.0";
       };
     };
 

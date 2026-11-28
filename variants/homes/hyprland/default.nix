@@ -1,3 +1,4 @@
+{ osConfig, ... }:
 {
   imports = [
     ./binds.nix
@@ -13,5 +14,5 @@
     portalPackage = null;
   };
   services.awww.enable = true;
-  services.hyprpolkitagent.enable = true;
+  services.hyprpolkitagent.enable = !osConfig.modules.hyprland.noctalia.enable;
 }
