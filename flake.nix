@@ -71,6 +71,7 @@
         (import ./overlays/btop.nix { })
         (import ./overlays/tailscale-patch.nix { })
         (import ./overlays/tuxedo-drivers.nix { })
+        (import ./overlays/yt-dlp.nix { inherit nixpkgs-unstable; })
         inputs.llm-agents.overlays.shared-nixpkgs
       ];
       desktop-insecure-packages = [ ];
