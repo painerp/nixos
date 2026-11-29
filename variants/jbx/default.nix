@@ -8,7 +8,10 @@
 {
   imports = [ ./hardware.nix ];
 
-  age.secrets.wifi.file = secrets.jbx-wifi;
+  age.secrets.wifi = {
+    file = secrets.jbx-wifi;
+    owner = "wpa_supplicant";
+  };
 
   networking.wireless = {
     enable = true;
