@@ -90,7 +90,13 @@ in
   );
 
   wayland.windowManager.hyprland.settings.layer_rule = lib.optionals noctalia [
-    # noctalia animates its own surfaces; hyprland's layer animations on top glitch them
+    # keeps bar and attached panels out of each other's blur
+    {
+      name = "noctalia-bar";
+      match.namespace = "^noctalia-bar-.+$";
+      order = -1;
+      xray = true;
+    }
     (
       noctaliaLayers
       // {

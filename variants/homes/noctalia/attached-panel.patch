@@ -1,0 +1,727 @@
+diff --git a/lib/render/programs/rect_program.cpp b/lib/render/programs/rect_program.cpp
+index b46dfa80f..b37da56be 100644
+--- a/lib/render/programs/rect_program.cpp
++++ b/lib/render/programs/rect_program.cpp
+@@ -277,7 +277,7 @@ void main() {
+ 
+     bool any_concave = u_corner_shapes.x > 0.5 || u_corner_shapes.y > 0.5 || u_corner_shapes.z > 0.5 || u_corner_shapes.w > 0.5;
+     bool shadow = u_outer_shadow == 1;
+-    bool exclusion = shadow && u_shadow_exclusion == 1 && u_shadow_exclusion_size.x > 0.0 && u_shadow_exclusion_size.y > 0.0;
++    bool exclusion = u_shadow_exclusion == 1 && u_shadow_exclusion_size.x > 0.0 && u_shadow_exclusion_size.y > 0.0;
+     bool border = !shadow && u_border_width > 0.0 && u_border_color.a > 0.0;
+     int shape_count = exclusion ? 3 : (shadow || (border && !any_concave)) ? 2 : 1;
+ 
+@@ -322,6 +322,10 @@ void main() {
+ 
+     float outer_coverage = coverage_for(outer_distance);
+     if (u_invert_fill == 1) outer_coverage = 1.0 - outer_coverage;
++    if (exclusion && !shadow) {
++        // Same 1px ramp as the shape edge, so a cut and a shape meeting on a pixel boundary tile exactly.
++        outer_coverage *= 1.0 - coverage_for(exclusion_distance);
++    }
+ 
+     if (shadow) {
+         float cutout_aa = 0.85;
+diff --git a/src/shell/bar/bar.cpp b/src/shell/bar/bar.cpp
+index 2c61f2571..7cc657dc9 100644
+--- a/src/shell/bar/bar.cpp
++++ b/src/shell/bar/bar.cpp
+@@ -881,6 +881,27 @@ namespace {
+     return {-(contentRight + k), 0.0F};
+   }
+ 
++  // Leaves the background out where an attached panel draws its join strip through the bar.
++  void applyBarBackgroundCutout(BarInstance& instance) {
++    if (instance.bg == nullptr) {
++      return;
++    }
++    auto style = instance.bg->style();
++    const auto& attached = instance.attachedPanelGeometry;
++    if (!attached.has_value() || attached->stripLength <= 0.0F) {
++      attached_panel::setFillExclusion(style, 0.0F, 0.0F, 0.0F, 0.0F);
++    } else {
++      float absX = 0.0F;
++      float absY = 0.0F;
++      Node::absolutePosition(instance.bg, absX, absY);
++      // Full cross extent, so the cut reaches the bar's inner edge.
++      attached_panel::setFillExclusion(
++          style, attached->stripStart - absX, -1.0F, attached->stripLength, instance.bg->height() + 2.0F
++      );
++    }
++    instance.bg->setStyle(style);
++  }
++
+   void
+   applyBarShadowStyle(BarInstance& instance, const ShadowStyle& shadowConfig, float surfaceWidth, float surfaceHeight) {
+     if (instance.shadow == nullptr) {
+@@ -2292,12 +2313,32 @@ void Bar::setAttachedPanelGeometry(
+     return;
+   }
+ 
++  const auto hasStrip = [](const std::optional<AttachedPanelGeometry>& g) {
++    return g.has_value() && g->stripLength > 0.0F;
++  };
++  const bool cutChanged = hasStrip(instance->attachedPanelGeometry) != hasStrip(geometry);
+   instance->attachedPanelGeometry = geometry;
++  if (cutChanged) {
++    // The panel commits its strip change this pass; render the bar outside any render (deferred calls run
++    // before the next flush) so both reach the compositor together instead of the bar lagging a frame.
++    DeferredCall::callLater([this, output, name = std::string(barName), restored = !hasStrip(geometry)] {
++      BarInstance* inst = instanceForBar(output, name);
++      if (inst != nullptr && inst->surface != nullptr) {
++        inst->surface->renderNow();
++      }
++      // A closing panel waits for this render before it goes, so the strip never leaves first.
++      if (restored) {
++        PanelManager::instance().onAttachedBarCutRestored(output, name);
++      }
++    });
++  }
+   if (instance->surface != nullptr && instance->surface->width() > 0 && instance->surface->height() > 0) {
+     applyBarShadowStyle(
+         *instance, m_config->config().shell.shadow, static_cast<float>(instance->surface->width()),
+         static_cast<float>(instance->surface->height())
+     );
++    applyBarBackgroundCutout(*instance);
++    applyBarCompositorBlur(*instance);
+     instance->surface->requestRedraw();
+   }
+ }
+@@ -3437,6 +3478,14 @@ void Bar::applyBarCompositorBlur(BarInstance& instance) const {
+       px + insetL, py + insetT, pw - insetL - insetR, ph - insetT - insetB, concave.corners, concave.logicalInset,
+       concave.radii
+   );
++  const auto& attached = instance.attachedPanelGeometry;
++  if (attached.has_value() && attached->stripLength > 0.0F) {
++    // The attached panel blurs its join strip itself.
++    blurStrips = attached_panel::subtractColumns(
++        blurStrips, static_cast<int>(std::lround(attached->stripStart)),
++        static_cast<int>(std::lround(attached->stripStart + attached->stripLength))
++    );
++  }
+   instance.surface->setBlurRegion(blurStrips);
+ }
+ 
+@@ -3658,6 +3707,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
+         barAreaW + concave.logicalInset.left + concave.logicalInset.right,
+         barAreaH + concave.logicalInset.top + concave.logicalInset.bottom
+     );
++    applyBarBackgroundCutout(instance);
+   }
+ 
+   instance.paletteConn = paletteChanged().connect([inst = &instance] {
+diff --git a/src/shell/panel/attached_panel_context.h b/src/shell/panel/attached_panel_context.h
+index 9b80e1f9f..4d3b49a66 100644
+--- a/src/shell/panel/attached_panel_context.h
++++ b/src/shell/panel/attached_panel_context.h
+@@ -2,8 +2,11 @@
+ 
+ #include "render/core/render_styles.h"
+ 
++#include <algorithm>
++#include <cmath>
+ #include <cstdint>
+ #include <string_view>
++#include <vector>
+ 
+ enum class AttachedRevealDirection : std::uint8_t {
+   Down,
+@@ -20,14 +23,57 @@ struct AttachedPanelGeometry {
+   // Full panel corner radius; used for the away-side convex corners, which are visible
+   // throughout the open/close animation and should always render rounded.
+   float cornerRadius = 0.0F;
+-  // Bar-side concave-corner radius. Animated with the reveal progress: zero while the
+-  // bg's bar-side edge is still hidden behind the bar, ramps to cornerRadius as the
+-  // bulges slide into view near the end of the open animation.
++  // Bar-side concave-corner radius, animated with the reveal progress (see bulgeRadiusForProgress).
+   float bulgeRadius = 0.0F;
++  // Span of the panel's join strip along the bar's main axis, in bar-surface-local coords and
++  // snapped to output pixels. The bar leaves its background out there. Zero length: no strip.
++  float stripStart = 0.0F;
++  float stripLength = 0.0F;
+ };
+ 
+ namespace attached_panel {
+ 
++  // Share of the reveal progress over which the bar-side curves grow to full radius.
++  inline constexpr float kBulgeRevealFraction = 1.0F / 3.0F;
++
++  inline float bulgeRadiusForProgress(float cornerRadius, float progress) {
++    return cornerRadius * std::clamp(progress / kBulgeRevealFraction, 0.0F, 1.0F);
++  }
++
++  // Rounds the output position of a surface-local coordinate to the output's physical pixel grid,
++  // so edges drawn by different surfaces land on the same pixel.
++  inline float snapToOutputPixels(float local, float surfaceOrigin, float scale) {
++    return (std::round((surfaceOrigin + local) * scale) / scale) - surfaceOrigin;
++  }
++
++  // Removes the columns [cutStart, cutEnd) from horizontal region strips (x, y, width, height).
++  template <typename Rect> std::vector<Rect> subtractColumns(const std::vector<Rect>& strips, int cutStart, int cutEnd) {
++    std::vector<Rect> outside;
++    outside.reserve(strips.size() + 1);
++    for (const auto& s : strips) {
++      if (s.x < cutStart) {
++        outside.push_back({s.x, s.y, std::min(s.x + s.width, cutStart) - s.x, s.height});
++      }
++      if (s.x + s.width > cutEnd) {
++        const int left = std::max(s.x, cutEnd);
++        outside.push_back({left, s.y, s.x + s.width - left, s.height});
++      }
++    }
++    return outside;
++  }
++
++  // Leaves a square-cornered rect (node-local coords) out of a rect's fill; zero size clears it.
++  inline void setFillExclusion(RoundedRectStyle& style, float x, float y, float width, float height) {
++    style.shadowExclusion = width > 0.0F && height > 0.0F;
++    style.shadowExclusionOffsetX = -x;
++    style.shadowExclusionOffsetY = -y;
++    style.shadowExclusionWidth = width;
++    style.shadowExclusionHeight = height;
++    style.shadowExclusionCorners = {};
++    style.shadowExclusionLogicalInset = {};
++    style.shadowExclusionRadius = Radii{0.0F, 0.0F, 0.0F, 0.0F};
++  }
++
+   inline CornerShapes cornerShapes(std::string_view barPosition) {
+     if (barPosition == "bottom") {
+       return CornerShapes{
+diff --git a/src/shell/panel/panel_manager.cpp b/src/shell/panel/panel_manager.cpp
+index a2f2815e2..ae676eacf 100644
+--- a/src/shell/panel/panel_manager.cpp
++++ b/src/shell/panel/panel_manager.cpp
+@@ -48,7 +48,21 @@ namespace {
+ 
+   constexpr Logger kLog("panel");
+   constexpr auto kKeyboardRelaxDelay = std::chrono::milliseconds(100);
++
++  // Largest origin <= `origin` (logical px, not below 0) that lands on a whole physical pixel. The
++  // compositor can only place a surface on whole pixels, so an origin between pixels shifts everything
++  // the surface draws by a fraction against edges snapped in output space.
++  std::int32_t alignOriginToPixelGrid(std::int32_t origin, float scale) {
++    for (std::int32_t candidate = origin; candidate >= 0 && candidate > origin - 8; --candidate) {
++      const float physical = static_cast<float>(candidate) * scale;
++      if (std::abs(physical - std::round(physical)) < 0.001F) {
++        return candidate;
++      }
++    }
++    return origin;
++  }
+   constexpr auto kCaptureCloseTimeout = std::chrono::milliseconds(250);
++  constexpr auto kCloseHandoffTimeout = std::chrono::milliseconds(150);
+ 
+   // Layer-shell keyboard interactivity for a panel surface: `initial` is applied at
+   // map time, `relaxed` (when set) shortly after by m_keyboardRelaxTimer.
+@@ -552,6 +566,20 @@ void PanelManager::onAttachedBarRevealSettled(wl_output* output, std::string_vie
+   requestFrameTick();
+ }
+ 
++void PanelManager::onAttachedBarCutRestored(wl_output* output, std::string_view barName) {
++  if (!m_closeHandoffPending || m_output != output) {
++    return;
++  }
++  if (!m_sourceBarName.empty() && !barName.empty() && m_sourceBarName != barName) {
++    return;
++  }
++  destroyPanel();
++  // Send the unmap right behind the bar's commit instead of waiting for the next loop pass.
++  if (auto* connection = wayland(); connection != nullptr) {
++    wl_display_flush(connection->display());
++  }
++}
++
+ void PanelManager::onAttachedBarLayerChanged(
+     wl_output* output, std::string_view barName, std::string_view layerPolicy
+ ) {
+@@ -1062,6 +1090,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+     m_attachedBarPosition.clear();
+     m_sourceBarName.clear();
+     m_attachedPanelGeometry.reset();
++    m_attachedJoinStrip = false;
++    m_attachedJoinFrames = 0;
+     m_contentFit = {};
+     m_attachedToBar = false;
+     m_attachedOpenAnimationPending = false;
+@@ -1183,6 +1213,13 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+       surfaceX = visualX - crossOutsetStart;
+       surfaceY = barIsBottom ? visualY - mainBleedAway : visualY;
+     }
++    // Top bars: the surface also covers the bar's thickness for the join strip, so the bar-to-panel
++    // join lies inside this surface and one compositor blur pass covers it.
++    const bool joinStrip = m_activePanel->hasDecoration() && !barIsVertical && !barIsBottom;
++    if (joinStrip && surfaceY > barTop) {
++      surfaceHeight += static_cast<std::uint32_t>(surfaceY - barTop);
++      surfaceY = barTop;
++    }
+     // Keep the surface origin on the output by trimming overhang past the start edges;
+     // the trimmed bleed is off-screen anyway. Hyprland picks a layer popup's monitor
+     // from the parent surface's top-left corner, so an origin on a neighboring output
+@@ -1195,6 +1232,17 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+       surfaceHeight -= static_cast<std::uint32_t>(-surfaceY);
+       surfaceY = 0;
+     }
++    const auto* stripOutput = m_platform != nullptr ? m_platform->findOutputByWl(request.output) : nullptr;
++    const float outputScale = stripOutput != nullptr ? stripOutput->configuredScale() : 1.0F;
++    if (joinStrip) {
++      // Edges below are snapped assuming the surface origin sits on a whole physical pixel.
++      const std::int32_t alignedX = alignOriginToPixelGrid(surfaceX, outputScale);
++      const std::int32_t alignedY = alignOriginToPixelGrid(surfaceY, outputScale);
++      surfaceWidth += static_cast<std::uint32_t>(surfaceX - alignedX);
++      surfaceHeight += static_cast<std::uint32_t>(surfaceY - alignedY);
++      surfaceX = alignedX;
++      surfaceY = alignedY;
++    }
+ 
+     m_panelInsetX = visualX - surfaceX;
+     m_panelInsetY = visualY - surfaceY;
+@@ -1250,6 +1298,38 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+       attachedGeometry.width = static_cast<float>(panelWidth) + cornerRadius * 2.0F;
+       attachedGeometry.height = static_cast<float>(panelHeight);
+     }
++    m_attachedJoinStrip = joinStrip;
++    m_attachedJoinFrames = 0;
++    if (joinStrip) {
++      // Strip spans the body plus both curves. Its edges are snapped in output space so the bar's
++      // cutout (bar surface) and the strip (this surface) land on the same physical pixels.
++      // Clamped to the bar's straight segment, so a panel wider than it never pokes past the bar's rounded ends.
++      const float stripLeft =
++          std::max(static_cast<float>(visualX) - cornerRadius, static_cast<float>(barLeft) + barRStart);
++      const float stripRight = std::min(
++          static_cast<float>(visualX + static_cast<std::int32_t>(panelWidth)) + cornerRadius,
++          static_cast<float>(barRight) - barREnd
++      );
++      const auto panelOriginX = static_cast<float>(surfaceX);
++      const auto panelOriginY = static_cast<float>(surfaceY);
++      const auto barOriginX = static_cast<float>(visualX - barSurfaceLocalVisualX);
++      const auto snapX = [&](float outputX) {
++        return attached_panel::snapToOutputPixels(outputX - panelOriginX, panelOriginX, outputScale);
++      };
++      m_attachedStripStart = snapX(stripLeft);
++      m_attachedStripEnd = snapX(stripRight);
++      m_attachedBodyLeft = snapX(static_cast<float>(visualX));
++      m_attachedBodyRight = snapX(static_cast<float>(visualX + static_cast<std::int32_t>(panelWidth)));
++      m_attachedStripOuterEdge = static_cast<float>(barTop - surfaceY);
++      // The body starts at the bar's bottom edge; the strip covers what panel_overlap used to.
++      m_attachedStripBarEdge = attached_panel::snapToOutputPixels(
++          static_cast<float>(barBottom) - panelOriginY, panelOriginY, outputScale
++      );
++      const float barStripStart = attached_panel::snapToOutputPixels(stripLeft - barOriginX, barOriginX, outputScale);
++      const float barStripEnd = attached_panel::snapToOutputPixels(stripRight - barOriginX, barOriginX, outputScale);
++      attachedGeometry.stripStart = barStripStart;
++      attachedGeometry.stripLength = barStripEnd - barStripStart;
++    }
+     m_attachedPanelGeometry = attachedGeometry;
+     m_contentFit.align = barIsBottom ? CardAlign::End : (barIsVertical ? CardAlign::Center : CardAlign::Start);
+     m_contentFit.slotInsetY = m_panelInsetY;
+@@ -1358,6 +1438,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+     m_surface.reset();
+     m_layerSurface = nullptr;
+     m_attachedToBar = false;
++    m_attachedJoinStrip = false;
++    m_attachedJoinFrames = 0;
+     m_panelInsetX = 0;
+     m_panelInsetY = 0;
+     m_panelVisualWidth = 0;
+@@ -1408,6 +1490,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
+   m_detachedRevealDirection = detachedDirection;
+   m_attachedPanelGeometry.reset();
+   m_attachedToBar = false;
++  m_attachedJoinStrip = false;
++  m_attachedJoinFrames = 0;
+   configureSurfaceCallbacks(*m_surface);
+   if (wantsOutsideDismiss) {
+     m_panelOutputInputRect = detachedPanelInputRect;
+@@ -1614,6 +1698,19 @@ void PanelManager::closePanel(bool animateClose) {
+           m_attachedRevealProgress, 0.0F, Style::animNormal, Easing::EaseInOutQuad,
+           [this](float v) { applyAttachedReveal(v); },
+           [this, gen] {
++            if (m_attachedJoinStrip && m_attachedJoinFrames > 0 && m_attachedPanelGeometryCallback
++                && m_output != nullptr) {
++              // Hand the strip back: the bar renders its background, then onAttachedBarCutRestored tears
++              // the panel down straight away, so no frame shows the bar cut without the strip.
++              m_closeHandoffPending = true;
++              m_closeHandoffTimer.start(kCloseHandoffTimeout, [this, gen] {
++                if (m_destroyGeneration == gen) {
++                  destroyPanel();
++                }
++              });
++              m_attachedPanelGeometryCallback(m_output, m_sourceBarName, std::nullopt);
++              return;
++            }
+             DeferredCall::callLater([this, gen] {
+               if (m_destroyGeneration == gen) {
+                 destroyPanel();
+@@ -1675,23 +1772,40 @@ void PanelManager::closePanelForCapture(std::function<void()> afterClose) {
+   m_surface->setInputRegion({});
+   m_surface->discardPendingFrameCallback();
+ 
+-  static const wl_callback_listener listener = {.done = &PanelManager::handleCaptureCloseFrame};
+-  m_captureCloseFrame = wl_surface_frame(m_wlSurface);
+-  if (m_captureCloseFrame == nullptr || wl_callback_add_listener(m_captureCloseFrame, &listener, this) != 0) {
+-    kLog.warn("could not wait for the panel's clear frame; closing before capture");
+-    destroyPanel();
+-    return;
+-  }
+-
+-  m_captureCloseTimer.start(kCaptureCloseTimeout, [this, generation] {
+-    if (m_destroyGeneration == generation && m_closing) {
+-      kLog.warn("panel clear frame timed out; closing before capture");
++  const auto submitClearFrame = [this, generation] {
++    static const wl_callback_listener listener = {.done = &PanelManager::handleCaptureCloseFrame};
++    m_captureCloseFrame = wl_surface_frame(m_wlSurface);
++    if (m_captureCloseFrame == nullptr || wl_callback_add_listener(m_captureCloseFrame, &listener, this) != 0) {
++      kLog.warn("could not wait for the panel's clear frame; closing before capture");
+       destroyPanel();
++      return;
+     }
+-  });
+-  // The caller defers this handoff out of input dispatch. Submit the clear buffer
+-  // now so no intervening state-only commit can claim its frame callback.
+-  m_surface->renderNow();
++
++    m_captureCloseTimer.start(kCaptureCloseTimeout, [this, generation] {
++      if (m_destroyGeneration == generation && m_closing) {
++        kLog.warn("panel clear frame timed out; closing before capture");
++        destroyPanel();
++      }
++    });
++    // Submit the clear buffer right after requesting the callback so no intervening state-only commit can
++    // claim it.
++    m_surface->renderNow();
++  };
++
++  if (m_attachedToBar && m_attachedJoinStrip && m_attachedJoinFrames > 0 && m_attachedPanelGeometryCallback
++      && m_output != nullptr) {
++    // The bar renders its restored background from a deferred call; submit the clear right after it, so the
++    // strip and the bar's cutout leave in the same flush instead of leaving a hole before the lock.
++    m_attachedPanelGeometryCallback(m_output, m_sourceBarName, std::nullopt);
++    DeferredCall::callLater([this, generation, submitClearFrame] {
++      if (m_destroyGeneration == generation && m_closing && m_surface != nullptr && m_wlSurface != nullptr) {
++        submitClearFrame();
++      }
++    });
++    return;
++  }
++  // The caller defers this handoff out of input dispatch.
++  submitClearFrame();
+ }
+ 
+ void PanelManager::handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t /*time*/) {
+@@ -1714,6 +1828,8 @@ void PanelManager::destroyPanel() {
+   wl_output* const attachedOutput = m_attachedToBar ? m_output : nullptr;
+   const std::string attachedBarName = m_sourceBarName;
+   m_captureCloseTimer.stop();
++  m_closeHandoffTimer.stop();
++  m_closeHandoffPending = false;
+   if (m_captureCloseFrame != nullptr) {
+     wl_callback_destroy(m_captureCloseFrame);
+     m_captureCloseFrame = nullptr;
+@@ -1748,6 +1864,8 @@ void PanelManager::destroyPanel() {
+   m_attachedRevealContentNode = nullptr;
+   m_panelShadowNode = nullptr;
+   m_panelContactShadowNode = nullptr;
++  m_attachedJoinNode = nullptr;
++  m_attachedFlareNode = nullptr;
+   m_selectPopup.reset();
+   m_sceneRoot.reset();
+   m_surface.reset();
+@@ -1779,6 +1897,8 @@ void PanelManager::destroyPanel() {
+   m_attachedPanelGeometry.reset();
+   m_contentFit = {};
+   m_attachedToBar = false;
++  m_attachedJoinStrip = false;
++  m_attachedJoinFrames = 0;
+   m_attachedOpenAnimationPending = false;
+   if (m_platform != nullptr) {
+     m_platform->stopKeyRepeat();
+@@ -2368,13 +2488,59 @@ void PanelManager::applyAttachedReveal(float progress) {
+     break;
+   }
+ 
+-  m_attachedRevealClipNode->setPosition(0.0F, 0.0F);
+-  m_attachedRevealClipNode->setFrameSize(w, h);
++  // With the join strip the sliding body is clipped at the bar edge, so it never draws into the strip.
++  const float clipTop = m_attachedJoinStrip ? m_attachedStripBarEdge : 0.0F;
++  m_attachedRevealClipNode->setPosition(0.0F, clipTop);
++  m_attachedRevealClipNode->setFrameSize(w, h - clipTop);
+ 
+   if (m_attachedRevealContentNode != nullptr) {
+-    m_attachedRevealContentNode->setPosition(contentX, contentY);
++    m_attachedRevealContentNode->setPosition(contentX, contentY - clipTop);
+     m_attachedRevealContentNode->setFrameSize(w, h);
+   }
++  if (m_attachedJoinNode != nullptr && m_attachedFlareNode != nullptr) {
++    if (m_attachedRevealProgress > 0.001F && m_attachedJoinFrames < 2) {
++      ++m_attachedJoinFrames;
++    }
++    // Kept through the close until the bar has drawn its background back (onAttachedBarCutRestored).
++    const bool visible = m_attachedJoinFrames > 0 && (m_attachedRevealProgress > 0.001F || m_closing);
++    const float bulge = attached_panel::bulgeRadiusForProgress(
++        Style::scaledRadiusXl(m_activePanel->contentScale()), m_attachedRevealProgress
++    );
++    m_attachedJoinNode->setVisible(visible);
++    m_attachedJoinNode->setPosition(m_attachedStripStart, m_attachedStripOuterEdge);
++    m_attachedJoinNode->setSize(
++        m_attachedStripEnd - m_attachedStripStart, m_attachedStripBarEdge - m_attachedStripOuterEdge
++    );
++    // Curves of the current radius hang off the bar edge beside the body. The node is 2x the radius
++    // tall so the shader does not clamp the radius; the body's columns are cut out.
++    const float bodyW = m_attachedBodyRight - m_attachedBodyLeft;
++    m_attachedFlareNode->setVisible(visible && bulge > 0.0F);
++    m_attachedFlareNode->setPosition(m_attachedBodyLeft - bulge, m_attachedStripBarEdge);
++    m_attachedFlareNode->setSize(bodyW + bulge * 2.0F, bulge * 2.0F);
++    m_attachedFlareNode->setLogicalInset(attached_panel::logicalInset(m_attachedBarPosition, bulge));
++    m_attachedFlareNode->setRadii(Radii{bulge, bulge, bulge, bulge});
++    auto flareStyle = m_attachedFlareNode->style();
++    attached_panel::setFillExclusion(flareStyle, bulge, 0.0F, bodyW, bulge * 2.0F);
++    m_attachedFlareNode->setStyle(flareStyle);
++    // setStyle pins the fill; rebind it to the palette so theme changes still reach the curves.
++    m_attachedFlareNode->setFill(colorSpecFromRole(ColorRole::Surface, m_attachedBackgroundOpacity));
++    if (m_panelShadowNode != nullptr) {
++      // The shadow slides with the body; keep it off the fixed curves. At rest its outline already avoids them.
++      float shadowAbsX = 0.0F;
++      float shadowAbsY = 0.0F;
++      Node::absolutePosition(m_panelShadowNode, shadowAbsX, shadowAbsY);
++      auto shadowStyle = m_panelShadowNode->style();
++      shadowStyle.shadowExclusion = bulge > 0.0F;
++      shadowStyle.shadowExclusionOffsetX = shadowAbsX - (m_attachedBodyLeft - bulge);
++      shadowStyle.shadowExclusionOffsetY = shadowAbsY - m_attachedStripBarEdge;
++      shadowStyle.shadowExclusionWidth = bodyW + bulge * 2.0F;
++      shadowStyle.shadowExclusionHeight = bulge * 2.0F;
++      shadowStyle.shadowExclusionCorners = attached_panel::cornerShapes(m_attachedBarPosition);
++      shadowStyle.shadowExclusionLogicalInset = attached_panel::logicalInset(m_attachedBarPosition, bulge);
++      shadowStyle.shadowExclusionRadius = Radii{bulge, bulge, bulge, bulge};
++      m_panelShadowNode->setStyle(shadowStyle);
++    }
++  }
+   if (m_panelShadowNode != nullptr) {
+     m_panelShadowNode->setOpacity(m_attachedRevealProgress);
+   }
+@@ -2385,9 +2551,10 @@ void PanelManager::applyAttachedReveal(float progress) {
+   publishAttachedPanelGeometry(m_attachedRevealProgress);
+   const int bodyX = m_panelInsetX + static_cast<int>(std::lround(contentX));
+   const int bodyY = m_panelInsetY + static_cast<int>(std::lround(contentY));
++  const int blurClipTop = static_cast<int>(std::lround(clipTop));
+   applyPanelCompositorBlur(
+-      bodyX, bodyY, static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight), 0, 0,
+-      static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h))
++      bodyX, bodyY, static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight), 0, blurClipTop,
++      static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h)) - blurClipTop
+   );
+ }
+ 
+@@ -2473,20 +2640,29 @@ void PanelManager::publishAttachedPanelGeometry(float revealProgress) {
+ 
+   const float progress = std::clamp(revealProgress, 0.0F, 1.0F);
+   if (progress <= 0.001F) {
+-    m_attachedPanelGeometryCallback(m_output, m_sourceBarName, std::nullopt);
++    // A closing panel hands its strip back to the bar from the close completion instead.
++    if (!(m_closing && m_attachedJoinStrip && m_attachedJoinFrames > 0)) {
++      m_attachedPanelGeometryCallback(m_output, m_sourceBarName, std::nullopt);
++    }
+     return;
+   }
+ 
+   auto geometry = *m_attachedPanelGeometry;
+ 
+-  // The bar-side concave bulges only enter the visible clip during the last
+-  // portion of the animation. Until then the silhouette is a sharp-edged rectangle.
++  // With the join strip the bar-side curves grow at the bar edge early in the reveal. Without it they
++  // are part of the sliding bg and only enter the visible clip during the last portion.
+   const float originalRadius = geometry.cornerRadius;
+   const bool vertical =
+       (m_attachedRevealDirection == AttachedRevealDirection::Right
+        || m_attachedRevealDirection == AttachedRevealDirection::Left);
+   const float panelMainDim = vertical ? geometry.width : geometry.height;
+-  const float bulgeRevealAmount = std::clamp(originalRadius - panelMainDim * (1.0F - progress), 0.0F, originalRadius);
++  const float bulgeRevealAmount = m_attachedJoinStrip
++      ? attached_panel::bulgeRadiusForProgress(originalRadius, progress)
++      : std::clamp(originalRadius - panelMainDim * (1.0F - progress), 0.0F, originalRadius);
++  if (m_attachedJoinFrames < 1) {
++    geometry.stripStart = 0.0F;
++    geometry.stripLength = 0.0F;
++  }
+   const float crossDelta = originalRadius - bulgeRevealAmount;
+   geometry.bulgeRadius = bulgeRevealAmount;
+ 
+@@ -2569,10 +2745,10 @@ void PanelManager::applyPanelCompositorBlur(
+   }
+ 
+   const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
+-  const CornerShapes corners = m_attachedToBar ? attached_panel::cornerShapes(m_attachedBarPosition) : CornerShapes{};
+-  const RectInsets logicalInset =
+-      m_attachedToBar ? attached_panel::logicalInset(m_attachedBarPosition, radius) : RectInsets{};
+-  const Radii radii = Radii{radius, radius, radius, radius};
++  const bool notched = m_attachedToBar && !m_attachedJoinStrip;
++  const CornerShapes corners = notched ? attached_panel::cornerShapes(m_attachedBarPosition) : CornerShapes{};
++  const RectInsets logicalInset = notched ? attached_panel::logicalInset(m_attachedBarPosition, radius) : RectInsets{};
++  const Radii radii = m_attachedJoinStrip ? Radii{0.0F, 0.0F, radius, radius} : Radii{radius, radius, radius, radius};
+   auto strips = Surface::tessellateShape(bodyX, bodyY, bodyW, bodyH, corners, logicalInset, radii);
+   if (strips.empty()) {
+     if (blurTraceEnabled()) {
+@@ -2595,6 +2771,29 @@ void PanelManager::applyPanelCompositorBlur(
+       clipped.push_back({sxLeft, syTop, sxRight - sxLeft, syBottom - syTop});
+     }
+   }
++  if (m_attachedJoinStrip && m_attachedJoinFrames > 0 && (m_attachedRevealProgress > 0.001F || m_closing)) {
++    // The fixed join strip and curves are blurred too; the curves without the body's columns.
++    const auto px = [](float v) { return static_cast<int>(std::lround(v)); };
++    const int stripTop = px(m_attachedStripOuterEdge);
++    const int barEdge = px(m_attachedStripBarEdge);
++    clipped.push_back(
++        {px(m_attachedStripStart), stripTop, px(m_attachedStripEnd) - px(m_attachedStripStart), barEdge - stripTop}
++    );
++    const float bulge = attached_panel::bulgeRadiusForProgress(radius, m_attachedRevealProgress);
++    const int bodyLeft = px(m_attachedBodyLeft);
++    const int bodyRight = px(m_attachedBodyRight);
++    const int flare = px(bulge);
++    if (flare > 0) {
++      const auto flareStrips = Surface::tessellateShape(
++          bodyLeft - flare, barEdge, (bodyRight - bodyLeft) + flare * 2, flare * 2,
++          attached_panel::cornerShapes(m_attachedBarPosition),
++          attached_panel::logicalInset(m_attachedBarPosition, static_cast<float>(flare)),
++          Radii{static_cast<float>(flare)}
++      );
++      const auto curves = attached_panel::subtractColumns(flareStrips, bodyLeft, bodyRight);
++      clipped.insert(clipped.end(), curves.begin(), curves.end());
++    }
++  }
+ 
+   if (clipped.empty()) {
+     if (blurTraceEnabled()) {
+@@ -2627,6 +2826,11 @@ void PanelManager::applyAttachedDecorationStyle() {
+     auto* bg = static_cast<Box*>(m_bgNode);
+     bg->setFill(colorSpecFromRole(ColorRole::Surface, m_attachedBackgroundOpacity));
+   }
++  for (Box* join : {m_attachedJoinNode, m_attachedFlareNode}) {
++    if (join != nullptr) {
++      join->setFill(colorSpecFromRole(ColorRole::Surface, m_attachedBackgroundOpacity));
++    }
++  }
+ 
+   if (m_panelShadowNode != nullptr && m_config != nullptr) {
+     const auto& shadowConfig = m_config->config().shell.shadow;
+@@ -2800,6 +3004,14 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
+     m_sceneRoot->setSize(w, h);
+ 
+     Node* sceneParent = m_sceneRoot.get();
++    if (m_attachedToBar && m_attachedJoinStrip && hasDecoration) {
++      m_attachedJoinNode = static_cast<Box*>(m_sceneRoot->addChild(ui::box({})));
++      m_attachedJoinNode->setVisible(false);
++      auto flare = ui::box({});
++      flare->setCornerShapes(attached_panel::cornerShapes(m_attachedBarPosition));
++      m_attachedFlareNode = static_cast<Box*>(m_sceneRoot->addChild(std::move(flare)));
++      m_attachedFlareNode->setVisible(false);
++    }
+     if (m_attachedToBar) {
+       auto revealClip = ui::node({});
+       revealClip->setClipChildren(true);
+@@ -2830,7 +3042,12 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
+       auto bg = ui::box({});
+       const bool panelBorders = m_config != nullptr && m_config->config().shell.panel.borders;
+       bg->setPanelStyle(panelBorders);
+-      if (m_attachedToBar) {
++      if (m_attachedToBar && m_attachedJoinStrip) {
++        // The curves live in the join node; the sliding body is square on the bar side.
++        const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
++        bg->clearBorder();
++        bg->setRadii(Radii{0.0F, 0.0F, radius, radius});
++      } else if (m_attachedToBar) {
+         const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
+         bg->clearBorder();
+         bg->setCornerShapes(attached_panel::cornerShapes(m_attachedBarPosition));
+@@ -2974,11 +3191,21 @@ void PanelManager::placePanelChrome() {
+   const float panelH = m_panelVisualHeight > 0 ? static_cast<float>(m_panelVisualHeight) : h;
+   const float attachedRadius = m_attachedToBar ? Style::scaledRadiusXl(m_activePanel->contentScale()) : 0.0F;
+   const bool barIsVertical = m_attachedToBar && (m_attachedBarPosition == "left" || m_attachedBarPosition == "right");
+-  // The bg extends past the body along the bar cross axis for concave-corner notches.
+-  const float bgX = barIsVertical ? panelX : panelX - attachedRadius;
+-  const float bgY = barIsVertical ? panelY - attachedRadius : panelY;
+-  const float bgW = barIsVertical ? panelW : panelW + attachedRadius * 2.0F;
+-  const float bgH = barIsVertical ? panelH + attachedRadius * 2.0F : panelH;
++  // The bg extends past the body along the bar cross axis for concave-corner notches. With the join
++  // strip, the curves live in the join nodes and the body starts at the snapped bar edge.
++  float bgX = barIsVertical ? panelX : panelX - attachedRadius;
++  float bgY = barIsVertical ? panelY - attachedRadius : panelY;
++  float bgW = barIsVertical ? panelW : panelW + attachedRadius * 2.0F;
++  float bgH = barIsVertical ? panelH + attachedRadius * 2.0F : panelH;
++  // The shadow keeps the notched outline (body plus curves) so it falls outside the curves, not on them.
++  const float shadowX = bgX;
++  const float shadowW = bgW;
++  if (m_attachedJoinStrip) {
++    bgX = m_attachedBodyLeft;
++    bgW = m_attachedBodyRight - m_attachedBodyLeft;
++    bgY = m_attachedStripBarEdge;
++    bgH = std::max(0.0F, panelY + panelH - bgY);
++  }
+ 
+   if (m_panelShadowNode != nullptr && m_config != nullptr) {
+     const auto& shadowConfig = m_config->config().shell.shadow;
+@@ -2987,8 +3214,8 @@ void PanelManager::placePanelChrome() {
+     const auto shadowOff = shadowDirectionOffset(shadowConfig.direction);
+     const auto shadowOffsetX = static_cast<float>(shadowOff.x);
+     const auto shadowOffsetY = static_cast<float>(shadowOff.y);
+-    m_panelShadowNode->setPosition(bgX + shadowOffsetX, bgY + shadowOffsetY);
+-    m_panelShadowNode->setSize(bgW, bgH);
++    m_panelShadowNode->setPosition(shadowX + shadowOffsetX, bgY + shadowOffsetY);
++    m_panelShadowNode->setSize(shadowW, bgH);
+     if (!m_attachedToBar && panelShadow) {
+       const float shadowRadius = Style::scaledRadiusXl(m_activePanel->contentScale());
+       m_panelShadowNode->setStyle(
+@@ -3003,7 +3230,9 @@ void PanelManager::placePanelChrome() {
+   if (m_bgNode != nullptr) {
+     m_bgNode->setPosition(bgX, bgY);
+     m_bgNode->setSize(bgW, bgH);
+-    if (m_attachedToBar) {
++    if (m_attachedToBar && m_attachedJoinStrip) {
++      static_cast<Box*>(m_bgNode)->setRadii(Radii{0.0F, 0.0F, attachedRadius, attachedRadius});
++    } else if (m_attachedToBar) {
+       auto* bg = static_cast<Box*>(m_bgNode);
+       bg->setLogicalInset(attached_panel::logicalInset(m_attachedBarPosition, attachedRadius));
+       bg->setRadii(Radii{attachedRadius, attachedRadius, attachedRadius, attachedRadius});
+diff --git a/src/shell/panel/panel_manager.h b/src/shell/panel/panel_manager.h
+index 6d8254e5d..78bd35a29 100644
+--- a/src/shell/panel/panel_manager.h
++++ b/src/shell/panel/panel_manager.h
+@@ -95,6 +95,8 @@ public:
+   void setAttachedPanelBarSettledCallback(std::function<bool(wl_output*, std::string_view)> callback);
+   // Called when an auto-hide bar finishes revealing for an attached panel open.
+   void onAttachedBarRevealSettled(wl_output* output, std::string_view barName);
++  // Called right after the bar rendered its background back over a closing panel's join strip.
++  void onAttachedBarCutRestored(wl_output* output, std::string_view barName);
+   // Keeps an open attached panel in sync with a runtime bar-layer-set change.
+   void onAttachedBarLayerChanged(wl_output* output, std::string_view barName, std::string_view layerPolicy);
+ 
+@@ -263,6 +265,21 @@ private:
+   Node* m_attachedRevealContentNode = nullptr;
+   Box* m_panelShadowNode = nullptr;
+   Box* m_panelContactShadowNode = nullptr;
++  // Attached panels on a top bar: bar-colored strip through the bar plus the bar-side curves,
++  // fixed while the body slides. Surface-local edges below come from openPanel.
++  // Edges are snapped to output pixels so the internal joins tile without a line.
++  Box* m_attachedJoinNode = nullptr;
++  Box* m_attachedFlareNode = nullptr;
++  bool m_attachedJoinStrip = false;
++  // Reveal frames drawn with the join visible; the strip is published to the bar from the first one. The bar
++  // renders its cutout change from a deferred call, so both commits leave in the same flush. Reset per panel.
++  int m_attachedJoinFrames = 0;
++  float m_attachedStripStart = 0.0F;
++  float m_attachedStripEnd = 0.0F;
++  float m_attachedStripOuterEdge = 0.0F;
++  float m_attachedStripBarEdge = 0.0F;
++  float m_attachedBodyLeft = 0.0F;
++  float m_attachedBodyRight = 0.0F;
+   InputDispatcher m_inputDispatcher;
+ 
+   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;
+@@ -313,6 +330,9 @@ private:
+   AttachedRevealDirection m_detachedRevealDirection = AttachedRevealDirection::Down;
+   Timer m_keyboardRelaxTimer;
+   Timer m_captureCloseTimer;
++  // A closed panel keeps its join strip until the bar has drawn its background back, then goes at once.
++  bool m_closeHandoffPending = false;
++  Timer m_closeHandoffTimer;
+   wl_callback* m_captureCloseFrame = nullptr;
+   std::function<void()> m_afterCaptureClose;
+   std::string m_attachedBarPosition; // "top" / "bottom" / "left" / "right" while attached, empty otherwise

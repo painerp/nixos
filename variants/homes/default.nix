@@ -31,7 +31,7 @@ in
         [
           ./hyprland
           ./mime.nix
-          ./noctalia.nix
+          ./noctalia
           ./thunar.nix
           ./wayle.nix
         ]

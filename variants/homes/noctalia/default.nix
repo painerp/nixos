@@ -3,6 +3,7 @@
   inputs,
   lib,
   osConfig,
+  pkgs,
   ...
 }:
 
@@ -15,7 +16,6 @@ let
   outputs = lib.filter (o: o != "") (
     map (m: lib.head (lib.splitString "," m)) osConfig.modules.hyprland.monitors
   );
-  # noctalia rescales cx/cy from this reference size to each output's logical size
   lockscreen-widget = output: {
     inherit output;
     placement_width = 1920.0;
@@ -79,6 +79,9 @@ in
 
   programs.noctalia = lib.mkIf (osConfig.modules.hyprland.noctalia.enable) {
     enable = true;
+    package = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./attached-panel.patch ];
+    });
     systemd.enable = true;
     settings = {
       accessibility.font_scale = 0.95;
@@ -90,7 +93,7 @@ in
         background_opacity = 0.6;
         capsule = true;
         capsule_padding = 8.0;
-        contact_shadow = true;
+        contact_shadow = false;
         margin_ends = "5%";
         start = [
           "control-center"
@@ -119,8 +122,14 @@ in
       };
       battery.warning_threshold = 20;
       bluetooth.connection_notifications = true;
-      control_center.hidden_tabs = [ "weather" ];
-      # same timeline as hypridle.nix, which only runs with wayle
+      control_center.hidden_tabs = [
+        "weather"
+      ]
+      ++ lib.optionals (!osConfig.modules.hyprland.battery) [
+        "monitor"
+        "power"
+      ];
+      # same timeline as hypridle.nix
       idle.behavior = {
         dim = {
           enabled = true;
@@ -232,6 +241,7 @@ in
         active_window = {
           display = "text_only";
           interactive = false;
+          min_length = 0;
           show_tooltip = false;
         };
         brightness.enabled = false;

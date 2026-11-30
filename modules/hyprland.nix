@@ -37,6 +37,10 @@ in
         See https://wiki.hypr.land/configuring/core/rules/workspace-rules/
       '';
     };
+    battery = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+    };
     noctalia.enable = lib.mkOption {
       type = lib.types.bool;
       default = !cfg.wayle.enable;
@@ -49,10 +53,6 @@ in
       main-monitor = lib.mkOption {
         type = lib.types.str;
         default = "*";
-      };
-      battery = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
       };
     };
   };

@@ -31,10 +31,8 @@
         ",preferred,auto,1,mirror,HDMI-A-1"
       ];
       workspaces."6".openWhenEmpty = "bitwarden";
-      wayle = {
-        main-monitor = "HDMI-A-1";
-        battery = false;
-      };
+      battery = false;
+      wayle.main-monitor = "HDMI-A-1";
     };
     pipewire.audiosink = {
       enable = true;
