@@ -1,11 +1,9 @@
 local v = require("./lib/view.luau")
+local cmd = require("./lib/cmd.luau")
 
 local state = noctalia.state.get("state")
 local isOpen = false
-local busy = false
-local cmdError = nil
--- bumped after every command result so a refused toggle flip is rebuilt from the real state
-local rev = 0
+local c = cmd.new()
 
 local function fmtTime(ts)
   return noctalia.formatTime("{:%H:%M}", ts)
@@ -14,16 +12,12 @@ end
 local render
 
 local function run(argv)
-  busy = true
-  cmdError = nil
+  if not cmd.begin(c) then
+    return
+  end
   render()
   noctalia.runAsync(argv, function(result)
-    busy = false
-    rev += 1
-    if result.exitCode ~= 0 then
-      local msg = (result.stderr or ""):gsub("%s+$", "")
-      cmdError = msg ~= "" and msg or "Command failed"
-    end
+    cmd.result(c, result.exitCode, result.stderr)
     render()
   end, 60000)
 end
@@ -59,9 +53,9 @@ local function workCard()
         muted(v.checkinLine(state, fmtTime)),
       }),
       ui.toggle({
-        key = "switch-" .. rev,
+        key = "switch-" .. c.rev,
         checked = state.checked_in == true,
-        enabled = enabled and not busy,
+        enabled = enabled and not c.busy,
         onChange = function(value)
           run({ "workmode", value == "true" and "start" or "stop" })
         end,
@@ -76,7 +70,7 @@ end
 
 local function statusCard()
   local current = state.presence and state.presence.code
-  local active = state.checked_in == true and not busy
+  local active = state.checked_in == true and not c.busy
   local rows = { ui.label({ text = "Status", fontWeight = "bold" }) }
   for _, code in ipairs(v.PRESENCE_ORDER) do
     local selected = code == current
@@ -133,7 +127,7 @@ local function browserButton()
     text = running and "Focus work browser" or "Open work browser",
     glyph = "external-link",
     variant = "outline",
-    enabled = not busy,
+    enabled = not c.busy,
     onClick = function()
       run({ "workmode", "browser", running and "focus" or "open" })
     end,
@@ -158,7 +152,7 @@ render = function()
     table.insert(children, statusCard())
     table.insert(children, hoursCard())
     table.insert(children, browserButton())
-    local err = cmdError or v.errorLine(state, fmtTime)
+    local err = c.err or v.errorLine(state, fmtTime)
     if err then
       table.insert(children, muted(err))
     end
@@ -168,12 +162,13 @@ end
 
 noctalia.state.watch("state", function(s)
   state = s
-  cmdError = nil
+  cmd.state(c)
   render()
 end)
 
 function onOpen()
   isOpen = true
+  c.err = nil
   state = noctalia.state.get("state")
   render()
 end

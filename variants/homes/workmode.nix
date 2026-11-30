@@ -22,6 +22,8 @@ let
   };
 in
 {
+  home.packages = [ workmode ];
+
   systemd.user.services.workmode = {
     Unit = {
       Description = "Zoho work mode daemon";
