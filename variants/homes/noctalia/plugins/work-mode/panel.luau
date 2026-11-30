@@ -1,0 +1,183 @@
+local v = require("./lib/view.luau")
+
+local state = noctalia.state.get("state")
+local isOpen = false
+local busy = false
+local cmdError = nil
+-- bumped after every command result so a refused toggle flip is rebuilt from the real state
+local rev = 0
+
+local function fmtTime(ts)
+  return noctalia.formatTime("{:%H:%M}", ts)
+end
+
+local render
+
+local function run(argv)
+  busy = true
+  cmdError = nil
+  render()
+  noctalia.runAsync(argv, function(result)
+    busy = false
+    rev += 1
+    if result.exitCode ~= 0 then
+      local msg = (result.stderr or ""):gsub("%s+$", "")
+      cmdError = msg ~= "" and msg or "Command failed"
+    end
+    render()
+  end, 60000)
+end
+
+local function muted(text)
+  return ui.label({ text = text, color = "on_surface_variant", fontSize = 11 })
+end
+
+local function card(children)
+  return ui.column({ fill = "surface_container", radius = 11, padding = 10, gap = 6 }, children)
+end
+
+local function header()
+  return ui.row({ align = "center", justify = "space_between" }, {
+    ui.label({ text = "Work", color = "primary", fontWeight = "bold", fontSize = 14 }),
+    ui.button({
+      glyph = "x",
+      variant = "ghost",
+      controlSize = "sm",
+      onClick = function()
+        panel.close()
+      end,
+    }),
+  })
+end
+
+local function workCard()
+  local enabled, hint = v.switchState(state)
+  local children = {
+    ui.row({ align = "center", justify = "space_between" }, {
+      ui.column({ gap = 2, flexGrow = 1 }, {
+        ui.label({ text = "Work mode", fontWeight = "bold" }),
+        muted(v.checkinLine(state, fmtTime)),
+      }),
+      ui.toggle({
+        key = "switch-" .. rev,
+        checked = state.checked_in == true,
+        enabled = enabled and not busy,
+        onChange = function(value)
+          run({ "workmode", value == "true" and "start" or "stop" })
+        end,
+      }),
+    }),
+  }
+  if hint then
+    table.insert(children, muted(hint))
+  end
+  return card(children)
+end
+
+local function statusCard()
+  local current = state.presence and state.presence.code
+  local active = state.checked_in == true and not busy
+  local rows = { ui.label({ text = "Status", fontWeight = "bold" }) }
+  for _, code in ipairs(v.PRESENCE_ORDER) do
+    local selected = code == current
+    table.insert(
+      rows,
+      ui.row({
+        key = "presence-" .. code,
+        align = "center",
+        gap = 8,
+        paddingH = 8,
+        paddingV = 6,
+        radius = 8,
+        fill = selected and "surface_container_high" or nil,
+        opacity = active and 1 or 0.45,
+        onClick = active and function()
+          run({ "workmode", "presence", code })
+        end or nil,
+      }, {
+        ui.box({ width = 9, height = 9, radius = 4.5, fill = v.presenceColor(code) }),
+        ui.label({ text = v.presenceLabel(code), flexGrow = 1 }),
+        selected and ui.glyph({ name = "check", color = "primary", size = 14 }) or ui.spacer({ width = 14 }),
+      })
+    )
+  end
+  return card(rows)
+end
+
+local function hoursCard()
+  local h = state.hours or {}
+  local children = {
+    ui.label({ text = "Hours", fontWeight = "bold" }),
+    ui.row({ justify = "space_between" }, { ui.label({ text = "Today" }), ui.label({ text = v.todayText(h) }) }),
+  }
+  if (h.daily_target_secs or 0) > 0 then
+    table.insert(children, ui.progress({ progress = v.ratio(h.today_secs, h.daily_target_secs), height = 7, radius = 4 }))
+  end
+  table.insert(
+    children,
+    ui.row({ justify = "space_between" }, {
+      ui.label({ text = "This week" }),
+      ui.label({ text = v.hm(h.week_secs) .. " / " .. v.hm(h.weekly_target_secs) }),
+    })
+  )
+  table.insert(
+    children,
+    ui.progress({ progress = v.ratio(h.week_secs, h.weekly_target_secs), height = 7, radius = 4, fill = "secondary" })
+  )
+  return card(children)
+end
+
+local function browserButton()
+  local running = state.browser_running == true
+  return ui.button({
+    text = running and "Focus work browser" or "Open work browser",
+    glyph = "external-link",
+    variant = "outline",
+    enabled = not busy,
+    onClick = function()
+      run({ "workmode", "browser", running and "focus" or "open" })
+    end,
+  })
+end
+
+render = function()
+  if not isOpen then
+    return
+  end
+  local children = { header() }
+  if v.isDown(state) then
+    table.insert(
+      children,
+      card({
+        ui.label({ text = "Work mode daemon isn't running", fontWeight = "bold" }),
+        muted("systemctl --user status workmode"),
+      })
+    )
+  else
+    table.insert(children, workCard())
+    table.insert(children, statusCard())
+    table.insert(children, hoursCard())
+    table.insert(children, browserButton())
+    local err = cmdError or v.errorLine(state, fmtTime)
+    if err then
+      table.insert(children, muted(err))
+    end
+  end
+  panel.render(ui.column({ gap = 9, padding = 14 }, children))
+end
+
+noctalia.state.watch("state", function(s)
+  state = s
+  cmdError = nil
+  render()
+end)
+
+function onOpen()
+  isOpen = true
+  state = noctalia.state.get("state")
+  render()
+end
+
+function onClose()
+  isOpen = false
+end

@@ -1,0 +1,50 @@
+local v = require("../lib/view")
+
+local function fmt()
+  return "08:12"
+end
+
+assert(v.hm(20520) == "5:42")
+assert(v.hm(0) == "0:00")
+assert(v.hm(144000) == "40:00")
+assert(v.hm(59) == "0:00")
+
+assert(v.ratio(33000, 28800) == 1)
+assert(v.ratio(14400, 28800) == 0.5)
+assert(v.ratio(100, 0) == 0)
+
+assert(v.isDown(nil))
+assert(v.isDown({ daemon_running = false }))
+assert(not v.isDown({ daemon_running = true }))
+
+assert(v.presenceColor("dnd") == "#e03131")
+assert(v.presenceColor("available") == "#51cf66")
+assert(v.presenceColor("weird") == "#868e96")
+assert(v.presenceLabel("dnd") == "Do not disturb")
+assert(#v.PRESENCE_ORDER == 5 and v.PRESENCE_ORDER[1] == "available")
+
+assert(v.todayText({ today_secs = 4200, daily_target_secs = 0 }) == "1:10")
+assert(v.todayText({ today_secs = 20520, daily_target_secs = 28800 }) == "5:42 / 8:00")
+
+assert(
+  v.checkinLine({ checked_in = true, checkin_text = "Remote In", checkin_since = 1 }, fmt) == "Remote In · since 08:12"
+)
+assert(v.checkinLine({ checked_in = false, last_checkout = 2 }, function()
+  return "17:04"
+end) == "Out · last check-out 17:04")
+assert(v.checkinLine({ checked_in = false }, fmt) == "Out")
+
+local ok, hint = v.switchState({ attendance_writes = false, last_sync = 1 })
+assert(ok == false and hint == "Check-in disabled in config")
+ok, hint = v.switchState({ attendance_writes = true })
+assert(ok == false and hint == "Waiting for Zoho")
+ok, hint = v.switchState({ attendance_writes = true, last_sync = 1 })
+assert(ok == true and hint == nil)
+
+assert(v.errorLine({ error = { kind = "auth", message = "Zoho login failed" } }, fmt) == "Zoho login failed")
+assert(v.errorLine({ rate_limited_until = 3 }, function()
+  return "14:05"
+end) == "Zoho blocks requests until 14:05")
+assert(v.errorLine({}, fmt) == nil)
+
+print("ok")

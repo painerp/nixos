@@ -1,0 +1,28 @@
+id = "painerp/work-mode"
+name = "Work mode"
+version = "0.1.0"
+plugin_api = 43
+author = "painerp"
+icon = "briefcase"
+description = "Zoho check-in, presence and work hours from the workmode daemon."
+dependencies = ["workmode"]
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"
+
+  [widget.actions]
+  left = "panel-toggle painerp/work-mode:panel"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 320
+height = "content"
+max_height = 600
+placement = "attached"
+open_near_click = true
