@@ -1,4 +1,4 @@
-{ osConfig, ... }:
+{ options, osConfig, ... }:
 {
   imports = [
     ./binds.nix
@@ -12,6 +12,10 @@
     enable = true;
     package = null;
     portalPackage = null;
+    # lets the noctalia user service find its logind session
+    systemd.variables = options.wayland.windowManager.hyprland.systemd.variables.default ++ [
+      "XDG_SESSION_ID"
+    ];
   };
   services.awww.enable = true;
   services.hyprpolkitagent.enable = !osConfig.modules.hyprland.noctalia.enable;
