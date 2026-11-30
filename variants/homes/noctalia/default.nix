@@ -115,6 +115,9 @@ in
           "network"
           "bluetooth"
           "brightness"
+        ]
+        ++ lib.optionals osConfig.modules.workmode.enable [ "work-mode" ]
+        ++ [
           "caffeine"
           "battery"
           "notifications"

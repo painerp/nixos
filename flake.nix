@@ -26,6 +26,10 @@
       url = "github:painerp/nix-deploy";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    workmode = {
+      url = "github:painerp/zoho-workmode";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";

@@ -35,6 +35,7 @@ in
           ./thunar.nix
           ./wayle.nix
         ]
+        ++ lib.optionals osConfig.modules.workmode.enable [ ./workmode.nix ]
         ++ lib.optionals osConfig.modules.hyprland.wayle.enable [
           ./hypridle.nix
           ./hyprlock.nix
