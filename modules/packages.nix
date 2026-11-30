@@ -253,7 +253,7 @@ in
             };
             "uMatrix@raymondhill.net" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/umatrix/latest.xpi";
-              installation_mode = "force_installed";
+              installation_mode = "normal_installed";
             };
             "uBlock0@raymondhill.net" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
