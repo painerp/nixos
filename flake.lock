@@ -599,11 +599,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1796075573,
-        "narHash": "sha256-tnFdTmIYAFalSEwTC0CMNQ9y5esGdwcvnnrokJ2m/OY=",
+        "lastModified": 1796109950,
+        "narHash": "sha256-C5NVAl6fCTg+F7Dh3/F0t9Cu6Y9dafsuGm8seuYaGwQ=",
         "owner": "painerp",
         "repo": "zoho-workmode",
-        "rev": "e633bc90dd93498545dd430f29e07c124fe5896c",
+        "rev": "2bde832dcc8ce4e09e26ea1bead7f19755649c28",
         "type": "github"
       },
       "original": {
