@@ -9,6 +9,20 @@ local function fmtTime(ts)
   return noctalia.formatTime("{:%H:%M}", ts)
 end
 
+local fmt = {
+  time = fmtTime,
+  date = function(ts)
+    return noctalia.formatTime("{:%Y-%m-%d}", ts)
+  end,
+  weekday = function(ts)
+    return noctalia.formatTime("{:%a}", ts)
+  end,
+}
+
+local function now()
+  return tonumber(noctalia.formatTime("{:%s}")) or 0
+end
+
 local render
 
 local function run(argv, onSuccess, awaitState)
@@ -53,7 +67,7 @@ local function workCard()
     ui.row({ align = "center", justify = "space_between" }, {
       ui.column({ gap = 2, flexGrow = 1 }, {
         ui.label({ text = "Work mode", fontWeight = "bold" }),
-        muted(v.checkinLine(state, fmtTime)),
+        muted(v.checkinLine(state, fmt, now())),
       }),
       ui.toggle({
         key = "switch-" .. c.rev,

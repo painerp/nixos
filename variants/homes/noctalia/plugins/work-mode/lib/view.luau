@@ -42,18 +42,38 @@ function M.presenceLabel(code)
   return LABELS[code] or "Unknown"
 end
 
-function M.checkinLine(state, fmtTime)
+function M.agoText(secs)
+  local minutes = math.floor(math.max(secs, 0) / 60)
+  if minutes < 60 then
+    return minutes .. " min ago"
+  end
+  local hours = minutes // 60
+  if hours < 48 then
+    return hours .. " h ago"
+  end
+  return (hours // 24) .. " d ago"
+end
+
+-- fmt = { time = fn(ts) -> "HH:MM", date = fn(ts) -> local date key, weekday = fn(ts) -> short name }
+function M.checkinLine(state, fmt, now)
   if state.checked_in then
     local line = state.checkin_text or "In"
     if state.checkin_since then
-      line ..= " · since " .. fmtTime(state.checkin_since)
+      line ..= " · since " .. fmt.time(state.checkin_since)
     end
     return line
   end
-  if state.last_checkout then
-    return "Out · last check-out " .. fmtTime(state.last_checkout)
+  local last = state.last_checkout
+  if not last then
+    return "Out"
   end
-  return "Out"
+  local day = ""
+  if fmt.date(last) == fmt.date(now - 86400) then
+    day = "yesterday "
+  elseif fmt.date(last) ~= fmt.date(now) then
+    day = fmt.weekday(last) .. " "
+  end
+  return "Out · last check-out " .. day .. fmt.time(last) .. " · " .. M.agoText(now - last)
 end
 
 function M.todayText(hours)

@@ -4,6 +4,20 @@ local function fmtTime(ts)
   return noctalia.formatTime("{:%H:%M}", ts)
 end
 
+local fmt = {
+  time = fmtTime,
+  date = function(ts)
+    return noctalia.formatTime("{:%Y-%m-%d}", ts)
+  end,
+  weekday = function(ts)
+    return noctalia.formatTime("{:%a}", ts)
+  end,
+}
+
+local function now()
+  return tonumber(noctalia.formatTime("{:%s}")) or 0
+end
+
 local function withMail(state, children)
   for _, part in ipairs(v.mailParts(state, ui)) do
     table.insert(children, part)
@@ -20,7 +34,7 @@ local function render(state)
     return
   end
 
-  local tip = v.checkinLine(state, fmtTime)
+  local tip = v.checkinLine(state, fmt, now())
   local err = v.errorLine(state, fmtTime)
   barWidget.setTooltip(err and (tip .. "\n" .. err) or tip)
 

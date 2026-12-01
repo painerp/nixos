@@ -26,13 +26,44 @@ assert(#v.PRESENCE_ORDER == 5 and v.PRESENCE_ORDER[1] == "available")
 assert(v.todayText({ today_secs = 4200, daily_target_secs = 0 }) == "1:10")
 assert(v.todayText({ today_secs = 20520, daily_target_secs = 28800 }) == "5:42 / 8:00")
 
+-- days are 86400-second blocks in this stub formatter
+local DAY, H = 86400, 3600
+local f = {
+  time = function()
+    return "17:04"
+  end,
+  date = function(ts)
+    return tostring(ts // DAY)
+  end,
+  weekday = function()
+    return "Fri"
+  end,
+}
+local inFmt = {
+  time = function()
+    return "08:12"
+  end,
+  date = f.date,
+  weekday = f.weekday,
+}
+assert(v.checkinLine({ checked_in = true, checkin_text = "Remote In", checkin_since = 1 }, inFmt, 2) == "Remote In · since 08:12")
+
+local last = 10 * DAY + 17 * H
+assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 2 * H) == "Out · last check-out 17:04 · 2 h ago")
+assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 35 * 60) == "Out · last check-out 17:04 · 35 min ago")
 assert(
-  v.checkinLine({ checked_in = true, checkin_text = "Remote In", checkin_since = 1 }, fmt) == "Remote In · since 08:12"
+  v.checkinLine({ checked_in = false, last_checkout = 9 * DAY + 17 * H }, f, 10 * DAY + 8 * H)
+    == "Out · last check-out yesterday 17:04 · 15 h ago"
 )
-assert(v.checkinLine({ checked_in = false, last_checkout = 2 }, function()
-  return "17:04"
-end) == "Out · last check-out 17:04")
-assert(v.checkinLine({ checked_in = false }, fmt) == "Out")
+assert(
+  v.checkinLine({ checked_in = false, last_checkout = 7 * DAY + 17 * H }, f, 10 * DAY + 8 * H)
+    == "Out · last check-out Fri 17:04 · 2 d ago"
+)
+assert(v.checkinLine({ checked_in = false }, f, last) == "Out")
+
+assert(v.agoText(59) == "0 min ago")
+assert(v.agoText(47 * H + 59 * 60) == "47 h ago")
+assert(v.agoText(48 * H) == "2 d ago")
 
 local ok, hint = v.switchState({ attendance_writes = false, last_sync = 1 })
 assert(ok == false and hint == "Check-in disabled in config")
