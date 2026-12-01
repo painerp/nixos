@@ -22,9 +22,9 @@ function M.begin(c)
   return true
 end
 
-function M.result(c, exitCode, stderr)
+function M.result(c, exitCode, stderr, awaitState)
   if exitCode == 0 then
-    if c.sawState then
+    if c.sawState or awaitState == false then
       finish(c)
     else
       c.awaiting = true

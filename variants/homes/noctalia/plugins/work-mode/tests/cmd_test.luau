@@ -43,4 +43,10 @@ c = cmd.new()
 cmd.state(c)
 assert(c.busy == false and c.rev == 0)
 
+-- browser actions change no daemon state, so they free the controls at once
+c = cmd.new()
+cmd.begin(c)
+cmd.result(c, 0, "", false)
+assert(c.busy == false and c.rev == 1)
+
 print("ok")

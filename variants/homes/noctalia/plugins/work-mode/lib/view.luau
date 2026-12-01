@@ -92,6 +92,18 @@ function M.mailBadge(state)
   return nil
 end
 
+function M.mailParts(state, ui)
+  local n = M.mailBadge(state)
+  if not n then
+    return {}
+  end
+  return {
+    ui.label({ key = "mail-sep", text = "·", opacity = 0.35 }),
+    ui.glyph({ key = "mail-icon", name = "mail" }),
+    ui.label({ key = "mail-count", text = tostring(n) }),
+  }
+end
+
 function M.mailCard(state, fmtTime)
   local mail = state.mail
   if not mail or not mail.enabled then

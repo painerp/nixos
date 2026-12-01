@@ -65,4 +65,16 @@ assert(card.count == 0 and card.sub == "Inbox · not checked yet" and card.err =
 local args = v.settingsArgs(false, true)
 assert(table.concat(args, " ") == "workmode mail-settings --count off --notify on")
 
+-- mail parts keep their own keys, so the bar never reuses them for the hours (opacity carry-over)
+local stubUi = {
+  label = function(props) return { kind = "label", props = props } end,
+  glyph = function(props) return { kind = "glyph", props = props } end,
+}
+local parts = v.mailParts({ mail = mail }, stubUi)
+assert(#parts == 3)
+for _, part in ipairs(parts) do
+  assert(type(part.props.key) == "string" and string.sub(part.props.key, 1, 5) == "mail-")
+end
+assert(#v.mailParts({}, stubUi) == 0)
+
 print("ok")

@@ -5,11 +5,8 @@ local function fmtTime(ts)
 end
 
 local function withMail(state, children)
-  local n = v.mailBadge(state)
-  if n then
-    table.insert(children, ui.label({ text = "·", opacity = 0.35 }))
-    table.insert(children, ui.glyph({ name = "mail" }))
-    table.insert(children, ui.label({ text = tostring(n) }))
+  for _, part in ipairs(v.mailParts(state, ui)) do
+    table.insert(children, part)
   end
   return children
 end

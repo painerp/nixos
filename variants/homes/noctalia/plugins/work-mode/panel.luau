@@ -11,13 +11,13 @@ end
 
 local render
 
-local function run(argv, onSuccess)
+local function run(argv, onSuccess, awaitState)
   if not cmd.begin(c) then
     return
   end
   render()
   noctalia.runAsync(argv, function(result)
-    cmd.result(c, result.exitCode, result.stderr)
+    cmd.result(c, result.exitCode, result.stderr, awaitState)
     render()
     if result.exitCode == 0 and onSuccess then
       onSuccess()
@@ -151,7 +151,7 @@ local function mailCard()
       onClick = function()
         run({ "workmode", "browser", "open-url", state.mail.url }, function()
           panel.close()
-        end)
+        end, false)
       end,
     })
   )
@@ -168,7 +168,7 @@ local function browserButton()
     onClick = function()
       run({ "workmode", "browser", running and "focus" or "open" }, function()
         panel.close()
-      end)
+      end, false)
     end,
   })
 end
