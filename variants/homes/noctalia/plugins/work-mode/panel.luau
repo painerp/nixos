@@ -11,7 +11,7 @@ end
 
 local render
 
-local function run(argv)
+local function run(argv, onSuccess)
   if not cmd.begin(c) then
     return
   end
@@ -19,6 +19,9 @@ local function run(argv)
   noctalia.runAsync(argv, function(result)
     cmd.result(c, result.exitCode, result.stderr)
     render()
+    if result.exitCode == 0 and onSuccess then
+      onSuccess()
+    end
   end, 60000)
 end
 
@@ -90,7 +93,7 @@ local function statusCard()
         end or nil,
       }, {
         ui.box({ width = 9, height = 9, radius = 4.5, fill = v.presenceColor(code) }),
-        ui.label({ text = v.presenceLabel(code), flexGrow = 1 }),
+        ui.label({ text = v.presenceLabel(code), flexGrow = 1, maxLines = 1 }),
         selected and ui.glyph({ name = "check", color = "primary", size = 14 }) or ui.spacer({ width = 14 }),
       })
     )
@@ -129,7 +132,9 @@ local function browserButton()
     variant = "outline",
     enabled = not c.busy,
     onClick = function()
-      run({ "workmode", "browser", running and "focus" or "open" })
+      run({ "workmode", "browser", running and "focus" or "open" }, function()
+        panel.close()
+      end)
     end,
   })
 end
