@@ -127,4 +127,8 @@ in
     artemis
     dionysus
   ];
+  "dev/workmode-credentials.age".publicKeys = users ++ [
+    artemis
+    dionysus
+  ];
 }
