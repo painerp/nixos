@@ -227,26 +227,29 @@ in
       };
       firefox = {
         enable = cfg.desktop;
-        package = pkgs.librewolf;
+        # librewolf ignores /etc/firefox/policies
+        package = pkgs.librewolf.override { extraPolicies = config.programs.firefox.policies; };
         policies = {
           DisableTelemetry = true;
           DisableFirefoxStudies = true;
-          Preferences = {
-            "cookiebanners.service.mode.privateBrowsing" = 1;
-            "cookiebanners.service.mode" = 1;
-            "privacy.donottrackheader.enabled" = false;
-            "privacy.fingerprintingProtection" = true;
-            "privacy.resistFingerprinting" = true;
-            "privacy.trackingprotection.emailtracking.enabled" = true;
-            "privacy.trackingprotection.enabled" = true;
-            "privacy.trackingprotection.fingerprinting.enabled" = true;
-            "privacy.trackingprotection.socialtracking.enabled" = true;
-          };
+          Preferences =
+            lib.mapAttrs
+              (_: Value: {
+                inherit Value;
+                Status = "default";
+              })
+              {
+                "cookiebanners.service.mode.privateBrowsing" = 1;
+                "cookiebanners.service.mode" = 1;
+                "privacy.donottrackheader.enabled" = false;
+                "privacy.fingerprintingProtection" = true;
+                "privacy.resistFingerprinting" = true;
+                "privacy.trackingprotection.emailtracking.enabled" = true;
+                "privacy.trackingprotection.enabled" = true;
+                "privacy.trackingprotection.fingerprinting.enabled" = true;
+                "privacy.trackingprotection.socialtracking.enabled" = true;
+              };
           ExtensionSettings = {
-            "keepassxc-browser@keepassxc.org" = {
-              install_url = "https://addons.mozilla.org/firefox/downloads/latest/keepassxc-browser/latest.xpi";
-              installation_mode = "force_installed";
-            };
             "addon@darkreader.org" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi";
               installation_mode = "force_installed";
@@ -261,7 +264,7 @@ in
             };
             "newtaboverride@agenedia.com" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/new-tab-override/latest.xpi";
-              installation_mode = "force_installed";
+              installation_mode = "normal_installed";
             };
           }
           // lib.optionalAttrs cfg.desktop-extras {
