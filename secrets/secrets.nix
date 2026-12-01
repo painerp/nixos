@@ -131,4 +131,8 @@ in
     artemis
     dionysus
   ];
+  "dev/workmode-mailflow-token.age".publicKeys = users ++ [
+    artemis
+    dionysus
+  ];
 }

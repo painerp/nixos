@@ -67,11 +67,38 @@ in
       default = false;
       description = "Allow real Zoho check-in and check-out.";
     };
+    mail = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+      };
+      url = lib.mkOption {
+        type = lib.types.str;
+        default = "https://mailflow.local.${config.server.base-domain}";
+      };
+      token-file = lib.mkOption {
+        type = lib.types.path;
+        description = "Encrypted mailflow API token with read scope.";
+      };
+      count = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+      };
+      notify = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
     age.secrets.workmode-credentials = {
       file = cfg.credentials-file;
+      owner = config.system.username;
+      mode = "0400";
+    };
+    age.secrets.workmode-mailflow-token = lib.mkIf cfg.mail.enable {
+      file = cfg.mail.token-file;
       owner = config.system.username;
       mode = "0400";
     };

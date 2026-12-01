@@ -22,6 +22,10 @@
       enable = true;
       credentials-file = secrets.dev-workmode-credentials;
       attendance-writes = true;
+      mail = {
+        enable = true;
+        token-file = secrets.dev-workmode-mailflow-token;
+      };
     };
     agentmemory-client.enable = true;
     arion = {

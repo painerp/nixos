@@ -9,18 +9,26 @@
 let
   cfg = osConfig.modules.workmode;
   workmode = inputs.workmode.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  config-file = (pkgs.formats.toml { }).generate "workmode.toml" {
-    inherit (cfg) region workdays;
-    daily_hours = cfg.daily-hours * 1.0;
-    weekly_hours = cfg.weekly-hours * 1.0;
-    start_pages = cfg.start-pages;
-    poll_interval = cfg.poll-interval;
-    profile_dir = cfg.profile-dir;
-    browser = "${osConfig.programs.firefox.finalPackage}/bin/librewolf";
-    credentials_file = osConfig.age.secrets.workmode-credentials.path;
-    attendance_writes = cfg.attendance-writes;
-    presence_messages = cfg.presence-messages;
-  };
+  config-file = (pkgs.formats.toml { }).generate "workmode.toml" (
+    {
+      inherit (cfg) region workdays;
+      daily_hours = cfg.daily-hours * 1.0;
+      weekly_hours = cfg.weekly-hours * 1.0;
+      start_pages = cfg.start-pages;
+      poll_interval = cfg.poll-interval;
+      profile_dir = cfg.profile-dir;
+      browser = "${osConfig.programs.firefox.finalPackage}/bin/librewolf";
+      credentials_file = osConfig.age.secrets.workmode-credentials.path;
+      attendance_writes = cfg.attendance-writes;
+      presence_messages = cfg.presence-messages;
+    }
+    // lib.optionalAttrs cfg.mail.enable {
+      mail = {
+        inherit (cfg.mail) url count notify;
+        token_file = osConfig.age.secrets.workmode-mailflow-token.path;
+      };
+    }
+  );
 in
 {
   home.packages = [ workmode ];
@@ -69,6 +77,10 @@ in
         ];
       };
       widget.work-mode.type = "painerp/work-mode:widget";
+      plugin_settings."painerp/work-mode" = lib.mkIf cfg.mail.enable {
+        mail_count = cfg.mail.count;
+        mail_notify = cfg.mail.notify;
+      };
     };
   };
 }
