@@ -18,6 +18,10 @@
     github-trusted = false;
   };
   modules = {
+    workmode = {
+      enable = true;
+      credentials-file = secrets.dev-workmode-credentials;
+    };
     agentmemory-client.enable = true;
     arion = {
       enable = true;
