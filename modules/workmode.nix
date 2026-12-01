@@ -51,6 +51,17 @@ in
       type = lib.types.path;
       description = "Encrypted TOML with client_id, client_secret and refresh_token.";
     };
+    presence-messages = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {
+        available = "Verfügbar";
+        busy = "Bei der Arbeit";
+        away = "Abwesend";
+        dnd = "Nicht stören";
+        invisible = "Unsichtbar";
+      };
+      description = "Cliq status message used for each presence code.";
+    };
     attendance-writes = lib.mkOption {
       type = lib.types.bool;
       default = false;

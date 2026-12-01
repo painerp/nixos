@@ -19,6 +19,7 @@ let
     browser = "${osConfig.programs.firefox.finalPackage}/bin/librewolf";
     credentials_file = osConfig.age.secrets.workmode-credentials.path;
     attendance_writes = cfg.attendance-writes;
+    presence_messages = cfg.presence-messages;
   };
 in
 {
