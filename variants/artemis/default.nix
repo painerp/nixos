@@ -21,6 +21,7 @@
     workmode = {
       enable = true;
       credentials-file = secrets.dev-workmode-credentials;
+      attendance-writes = true;
     };
     agentmemory-client.enable = true;
     arion = {
