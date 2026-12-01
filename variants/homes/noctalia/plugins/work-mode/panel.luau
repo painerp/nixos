@@ -124,6 +124,40 @@ local function hoursCard()
   return card(children)
 end
 
+local function mailCard()
+  local m = v.mailCard(state, fmtTime)
+  if not m then
+    return nil
+  end
+  local children = {
+    ui.row({ align = "center", justify = "space_between" }, {
+      ui.column({ gap = 2, flexGrow = 1 }, {
+        ui.label({ text = "Mail", fontWeight = "bold" }),
+        muted(m.sub),
+      }),
+      ui.label({ text = tostring(m.count), fontSize = 20, fontWeight = "bold" }),
+    }),
+  }
+  if m.err then
+    table.insert(children, ui.label({ text = m.err, color = "error", fontSize = 11 }))
+  end
+  table.insert(
+    children,
+    ui.button({
+      text = "Open mailflow in work browser",
+      glyph = "external-link",
+      variant = "outline",
+      enabled = not c.busy,
+      onClick = function()
+        run({ "workmode", "browser", "open-url", state.mail.url }, function()
+          panel.close()
+        end)
+      end,
+    })
+  )
+  return card(children)
+end
+
 local function browserButton()
   local running = state.browser_running == true
   return ui.button({
@@ -156,6 +190,10 @@ render = function()
     table.insert(children, workCard())
     table.insert(children, statusCard())
     table.insert(children, hoursCard())
+    local mail = mailCard()
+    if mail then
+      table.insert(children, mail)
+    end
     table.insert(children, browserButton())
     local err = c.err or v.errorLine(state, fmtTime)
     if err then

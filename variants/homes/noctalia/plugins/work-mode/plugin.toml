@@ -1,6 +1,6 @@
 id = "painerp/work-mode"
 name = "Work mode"
-version = "0.1.0"
+version = "0.2.0"
 plugin_api = 43
 author = "painerp"
 icon = "briefcase"
@@ -26,3 +26,17 @@ height = "content"
 max_height = 600
 placement = "attached"
 open_near_click = true
+
+[[setting]]
+key = "mail_count"
+type = "bool"
+label_key = "settings.mail_count.label"
+description_key = "settings.mail_count.description"
+default = true
+
+[[setting]]
+key = "mail_notify"
+type = "bool"
+label_key = "settings.mail_notify.label"
+description_key = "settings.mail_notify.description"
+default = true

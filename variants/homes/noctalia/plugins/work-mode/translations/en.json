@@ -1,0 +1,6 @@
+{
+  "settings.mail_count.label": "Mail count in the bar",
+  "settings.mail_count.description": "Shows unread work mail next to the hours",
+  "settings.mail_notify.label": "Mail notifications",
+  "settings.mail_notify.description": "Sender and subject of new mail; with both off, mailflow is not polled"
+}

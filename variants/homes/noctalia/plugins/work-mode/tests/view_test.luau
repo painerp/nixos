@@ -47,4 +47,22 @@ assert(v.errorLine({ rate_limited_until = 3 }, function()
 end) == "Zoho blocks requests until 14:05")
 assert(v.errorLine({}, fmt) == nil)
 
+local mail = { enabled = true, count = true, notify = true, url = "https://m", unread = 5, last_check = 1 }
+assert(v.mailBadge({}) == nil)
+assert(v.mailBadge({ mail = { enabled = true, count = true, unread = 0 } }) == nil)
+assert(v.mailBadge({ mail = { enabled = true, count = false, unread = 5 } }) == nil)
+assert(v.mailBadge({ mail = mail }) == 5)
+
+assert(v.mailCard({}, fmt) == nil)
+assert(v.mailCard({ mail = { enabled = false, unread = 3 } }, fmt) == nil)
+local card = v.mailCard({ mail = mail }, function()
+  return "09:41"
+end)
+assert(card.count == 5 and card.sub == "Inbox · checked 09:41" and card.err == nil)
+card = v.mailCard({ mail = { enabled = true, unread = nil, error = { kind = "auth", message = "mailflow token expired" } } }, fmt)
+assert(card.count == 0 and card.sub == "Inbox · not checked yet" and card.err == "mailflow token expired")
+
+local args = v.settingsArgs(false, true)
+assert(table.concat(args, " ") == "workmode mail-settings --count off --notify on")
+
 print("ok")

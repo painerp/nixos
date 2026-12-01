@@ -84,4 +84,28 @@ function M.errorLine(state, fmtTime)
   return nil
 end
 
+function M.mailBadge(state)
+  local mail = state.mail
+  if mail and mail.enabled and mail.count and (mail.unread or 0) > 0 then
+    return mail.unread
+  end
+  return nil
+end
+
+function M.mailCard(state, fmtTime)
+  local mail = state.mail
+  if not mail or not mail.enabled then
+    return nil
+  end
+  return {
+    count = mail.unread or 0,
+    sub = mail.last_check and ("Inbox · checked " .. fmtTime(mail.last_check)) or "Inbox · not checked yet",
+    err = mail.error and mail.error.message or nil,
+  }
+end
+
+function M.settingsArgs(count, notify)
+  return { "workmode", "mail-settings", "--count", count and "on" or "off", "--notify", notify and "on" or "off" }
+end
+
 return M
