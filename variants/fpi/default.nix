@@ -19,7 +19,7 @@
     subdomain = "f";
     adguardhome = {
       enable = true;
-      version = "v1.0.0";
+      version = "v1.0.1";
       expose = true;
     };
     atvloadly.enable = true;

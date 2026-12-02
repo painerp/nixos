@@ -31,7 +31,7 @@
     subdomain = "ju";
     adguardhome = {
       enable = true;
-      version = "v1.0.0";
+      version = "v1.0.1";
       expose = true;
     };
     traefik = {
