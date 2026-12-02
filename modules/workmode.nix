@@ -111,10 +111,12 @@ in
       mode = "0400";
     };
     networking.firewall.allowedUDPPorts = lib.mkIf cfg.tailnet.enable [ cfg.tailnet.udp-port ];
-    programs.ssh.extraConfig = lib.mkIf cfg.tailnet.enable ''
-      Match exec "${workmode} tailnet is-work %h 2>/dev/null"
-        ProxyCommand ${workmode} tailnet nc %h %p
-    '';
+    programs.ssh.extraConfig = lib.mkIf cfg.tailnet.enable (
+      lib.mkAfter ''
+        Match exec "${workmode} tailnet is-work %h 2>/dev/null"
+          ProxyCommand ${workmode} tailnet nc %h %p
+      ''
+    );
     age.secrets.workmode-mailflow-token = lib.mkIf cfg.mail.enable {
       file = cfg.mail.token-file;
       owner = config.system.username;
