@@ -4,7 +4,8 @@ local cmd = require("./lib/cmd.luau")
 local state = noctalia.state.get("state")
 local isOpen = false
 local c = cmd.new()
-local COLUMN_WIDTH = (560 - 2 * 14 - 9) / 2
+-- noctalia adds 14 px around the panel, the root column another 14
+local COLUMN_WIDTH = math.floor((560 - 2 * (14 + 14) - 9) / 2)
 
 local function fmtTime(ts)
   return noctalia.formatTime("{:%H:%M}", ts)
@@ -41,6 +42,10 @@ local function run(argv, onSuccess, awaitState)
 end
 
 local function muted(text)
+  return ui.label({ text = text, color = "on_surface_variant", fontSize = 11, maxLines = 1 })
+end
+
+local function note(text)
   return ui.label({ text = text, color = "on_surface_variant", fontSize = 11 })
 end
 
@@ -81,7 +86,7 @@ local function workCard()
     }),
   }
   if hint then
-    table.insert(children, muted(hint))
+    table.insert(children, note(hint))
   end
   return card(children)
 end
@@ -181,7 +186,7 @@ local function tailnetCard()
     }),
   }
   if row.hint then
-    table.insert(children, muted(row.hint))
+    table.insert(children, note(row.hint))
   end
   return card(children)
 end
@@ -211,7 +216,7 @@ render = function()
       children,
       card({
         ui.label({ text = "Work mode daemon isn't running", fontWeight = "bold" }),
-        muted("systemctl --user status workmode"),
+        note("systemctl --user status workmode"),
       })
     )
   else
@@ -234,7 +239,7 @@ render = function()
     table.insert(children, browserButton())
     local err = c.err or v.errorLine(state, fmtTime)
     if err then
-      table.insert(children, muted(err))
+      table.insert(children, note(err))
     end
   end
   panel.render(ui.column({ gap = 9, padding = 14 }, children))

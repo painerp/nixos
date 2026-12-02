@@ -73,7 +73,7 @@ function M.checkinLine(state, fmt, now)
   elseif fmt.date(last) ~= fmt.date(now) then
     day = fmt.weekday(last) .. " "
   end
-  return "Out · last check-out " .. day .. fmt.time(last) .. " · " .. M.agoText(now - last)
+  return "Out since " .. day .. fmt.time(last) .. " · " .. M.agoText(now - last)
 end
 
 function M.todayText(hours)

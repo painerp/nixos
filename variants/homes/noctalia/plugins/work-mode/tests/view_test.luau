@@ -49,15 +49,15 @@ local inFmt = {
 assert(v.checkinLine({ checked_in = true, checkin_text = "Remote In", checkin_since = 1 }, inFmt, 2) == "Remote In · since 08:12")
 
 local last = 10 * DAY + 17 * H
-assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 2 * H) == "Out · last check-out 17:04 · 2 h ago")
-assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 35 * 60) == "Out · last check-out 17:04 · 35 min ago")
+assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 2 * H) == "Out since 17:04 · 2 h ago")
+assert(v.checkinLine({ checked_in = false, last_checkout = last }, f, last + 35 * 60) == "Out since 17:04 · 35 min ago")
 assert(
   v.checkinLine({ checked_in = false, last_checkout = 9 * DAY + 17 * H }, f, 10 * DAY + 8 * H)
-    == "Out · last check-out yesterday 17:04 · 15 h ago"
+    == "Out since yesterday 17:04 · 15 h ago"
 )
 assert(
   v.checkinLine({ checked_in = false, last_checkout = 7 * DAY + 17 * H }, f, 10 * DAY + 8 * H)
-    == "Out · last check-out Fri 17:04 · 2 d ago"
+    == "Out since Fri 17:04 · 2 d ago"
 )
 assert(v.checkinLine({ checked_in = false }, f, last) == "Out")
 
