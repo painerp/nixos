@@ -1,11 +1,14 @@
 {
   config,
+  inputs,
   lib,
+  pkgs,
   ...
 }:
 
 let
   cfg = config.modules.workmode;
+  workmode = "${inputs.workmode.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/workmode";
 in
 {
   options.modules.workmode = {
@@ -67,6 +70,16 @@ in
       default = false;
       description = "Allow real Zoho check-in and check-out.";
     };
+    tailnet = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+      };
+      udp-port = lib.mkOption {
+        type = lib.types.port;
+        default = 41642;
+      };
+    };
     mail = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -97,6 +110,11 @@ in
       owner = config.system.username;
       mode = "0400";
     };
+    networking.firewall.allowedUDPPorts = lib.mkIf cfg.tailnet.enable [ cfg.tailnet.udp-port ];
+    programs.ssh.extraConfig = lib.mkIf cfg.tailnet.enable ''
+      Match exec "${workmode} tailnet is-work %h"
+        ProxyCommand ${workmode} tailnet nc %h %p
+    '';
     age.secrets.workmode-mailflow-token = lib.mkIf cfg.mail.enable {
       file = cfg.mail.token-file;
       owner = config.system.username;

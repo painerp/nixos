@@ -22,6 +22,12 @@ let
       attendance_writes = cfg.attendance-writes;
       presence_messages = cfg.presence-messages;
     }
+    // lib.optionalAttrs cfg.tailnet.enable {
+      tailnet = {
+        unit = "tailscale-work.service";
+        socket = "tailscale-work/tailscaled.sock";
+      };
+    }
     // lib.optionalAttrs cfg.mail.enable {
       mail = {
         inherit (cfg.mail) url count notify;
@@ -32,6 +38,24 @@ let
 in
 {
   home.packages = [ workmode ];
+
+  systemd.user.services.tailscale-work = lib.mkIf cfg.tailnet.enable {
+    Unit.Description = "Work tailnet (userspace tailscaled)";
+    Service = {
+      ExecStart = lib.concatStringsSep " " [
+        "${osConfig.services.tailscale.package}/bin/tailscaled"
+        "--tun=userspace-networking"
+        "--statedir=%S/tailscale-work"
+        "--socket=%t/tailscale-work/tailscaled.sock"
+        "--port=${toString cfg.tailnet.udp-port}"
+      ];
+      StateDirectory = "tailscale-work";
+      RuntimeDirectory = "tailscale-work";
+      RuntimeDirectoryMode = "0700";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
 
   systemd.user.services.workmode = {
     Unit = {
