@@ -30,7 +30,7 @@
     subdomain = "local";
     forgejo-runner = {
       enable = true;
-      version = "13.2.2";
+      version = "13.3.0";
       config-file = secrets.run-forgejo-runner-yml;
     };
     renovate = {
