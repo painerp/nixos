@@ -135,4 +135,8 @@ in
     artemis
     dionysus
   ];
+  "dev/ssh-config.age".publicKeys = users ++ [
+    artemis
+    dionysus
+  ];
 }

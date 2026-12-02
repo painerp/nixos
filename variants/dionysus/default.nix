@@ -28,6 +28,7 @@
       };
     };
     agentmemory-client.enable = true;
+    ssh-client.enable = true;
     arion.enable = true;
     packages.full = true;
     logitech.enable = true;
