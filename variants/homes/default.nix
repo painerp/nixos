@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -58,6 +59,7 @@ in
         commit.gpgsign = true;
         tag.gpgSign = true;
         gpg.format = "ssh";
+        gpg.ssh.allowedSignersFile = "${pkgs.writeText "allowed-signers" "${config.programs.git.settings.user.email} ${config.programs.git.settings.user.signingkey}"}";
       };
     };
     vscodium = lib.mkIf (pkg-config.dev) {
