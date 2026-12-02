@@ -34,11 +34,14 @@ in
       extraConfig = ''
         Include ${config.age.secrets.ssh-config.path}
 
-        Host nix* !nixdev*
+        Host nix* !nixdev* !nixvault*
           IdentitiesOnly yes
           IdentityFile /etc/ssh/keys/servers.pub
       '';
-      knownHosts.nixdev.publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINhOCXTkgtivgQKAJWtSTBprr+kqh6a/guHMtK8BmLHW";
+      knownHosts = {
+        nixdev.publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINhOCXTkgtivgQKAJWtSTBprr+kqh6a/guHMtK8BmLHW";
+        nixvault.publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGeG/QG54oGp7n6VGXiI90TVyRm+LCXBGv6zbwqoMTF0";
+      };
     };
   };
 }
