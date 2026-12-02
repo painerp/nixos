@@ -252,7 +252,7 @@ in
           ExtensionSettings = {
             "addon@darkreader.org" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi";
-              installation_mode = "force_installed";
+              installation_mode = "normal_installed";
             };
             "uMatrix@raymondhill.net" = {
               install_url = "https://addons.mozilla.org/firefox/downloads/latest/umatrix/latest.xpi";
