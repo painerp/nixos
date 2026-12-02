@@ -4,6 +4,7 @@ local cmd = require("./lib/cmd.luau")
 local state = noctalia.state.get("state")
 local isOpen = false
 local c = cmd.new()
+local COLUMN_WIDTH = (560 - 2 * 14 - 9) / 2
 
 local function fmtTime(ts)
   return noctalia.formatTime("{:%H:%M}", ts)
@@ -155,20 +156,6 @@ local function mailCard()
   if m.err then
     table.insert(children, ui.label({ text = m.err, color = "error", fontSize = 11 }))
   end
-  table.insert(
-    children,
-    ui.button({
-      text = "Open mailflow in work browser",
-      glyph = "external-link",
-      variant = "outline",
-      enabled = not c.busy,
-      onClick = function()
-        run({ "workmode", "browser", "open-url", state.mail.url }, function()
-          panel.close()
-        end, false)
-      end,
-    })
-  )
   return card(children)
 end
 
@@ -228,17 +215,22 @@ render = function()
       })
     )
   else
-    table.insert(children, workCard())
-    table.insert(children, statusCard())
-    table.insert(children, hoursCard())
-    local mail = mailCard()
-    if mail then
-      table.insert(children, mail)
-    end
+    local right = { hoursCard() }
     local tailnet = tailnetCard()
     if tailnet then
-      table.insert(children, tailnet)
+      table.insert(right, tailnet)
     end
+    local mail = mailCard()
+    if mail then
+      table.insert(right, mail)
+    end
+    table.insert(
+      children,
+      ui.row({ gap = 9, align = "start" }, {
+        ui.column({ gap = 9, width = COLUMN_WIDTH }, { workCard(), statusCard() }),
+        ui.column({ gap = 9, width = COLUMN_WIDTH }, right),
+      })
+    )
     table.insert(children, browserButton())
     local err = c.err or v.errorLine(state, fmtTime)
     if err then
