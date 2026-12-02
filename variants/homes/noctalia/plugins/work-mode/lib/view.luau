@@ -147,19 +147,20 @@ function M.tailnetRow(state)
   if not t then
     return nil
   end
+  local err = t.error and t.error.message or nil
   if not t.active then
-    return { status = "Off", checked = false, hint = t.error and t.error.message or nil }
+    return { status = "Off", checked = false, hint = err }
   end
   if t.backend == "Running" then
-    return { status = "Connected", checked = true }
+    return { status = "Connected", checked = true, hint = err }
   end
   if t.backend == "NeedsLogin" then
-    return { status = "Login needed", checked = true, hint = TAILNET_LOGIN }
+    return { status = "Login needed", checked = true, hint = err or TAILNET_LOGIN }
   end
   if t.backend == "NeedsMachineAuth" then
-    return { status = "Waiting for approval", checked = true }
+    return { status = "Waiting for approval", checked = true, hint = err }
   end
-  return { status = "Starting…", checked = true }
+  return { status = "Starting…", checked = true, hint = err }
 end
 
 return M

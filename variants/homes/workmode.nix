@@ -42,6 +42,7 @@ in
   systemd.user.services.tailscale-work = lib.mkIf cfg.tailnet.enable {
     Unit.Description = "Work tailnet (userspace tailscaled)";
     Service = {
+      Type = "notify";
       ExecStart = lib.concatStringsSep " " [
         "${osConfig.services.tailscale.package}/bin/tailscaled"
         "--tun=userspace-networking"

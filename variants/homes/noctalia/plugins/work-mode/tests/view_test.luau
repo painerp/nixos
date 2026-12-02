@@ -123,4 +123,9 @@ assert(row.status == "Off" and row.checked == false and row.hint == nil)
 row = v.tailnetRow({ tailnet = { active = false, error = { kind = "api", message = "tailscale-work failed to start" } } })
 assert(row.status == "Off" and row.hint == "tailscale-work failed to start")
 
+row = v.tailnetRow({ tailnet = { active = true, backend = "Running", error = { kind = "api", message = "shields-up failed" } } })
+assert(row.status == "Connected" and row.hint == "shields-up failed")
+row = v.tailnetRow({ tailnet = { active = true, backend = "NeedsLogin", error = { kind = "api", message = "boom" } } })
+assert(row.status == "Login needed" and row.hint == "boom")
+
 print("ok")

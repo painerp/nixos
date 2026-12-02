@@ -112,7 +112,7 @@ in
     };
     networking.firewall.allowedUDPPorts = lib.mkIf cfg.tailnet.enable [ cfg.tailnet.udp-port ];
     programs.ssh.extraConfig = lib.mkIf cfg.tailnet.enable ''
-      Match exec "${workmode} tailnet is-work %h"
+      Match exec "${workmode} tailnet is-work %h 2>/dev/null"
         ProxyCommand ${workmode} tailnet nc %h %p
     '';
     age.secrets.workmode-mailflow-token = lib.mkIf cfg.mail.enable {
