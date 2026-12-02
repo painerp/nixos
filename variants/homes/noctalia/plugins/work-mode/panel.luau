@@ -172,6 +172,33 @@ local function mailCard()
   return card(children)
 end
 
+local function tailnetCard()
+  local row = v.tailnetRow(state)
+  if not row then
+    return nil
+  end
+  local children = {
+    ui.row({ align = "center", justify = "space_between" }, {
+      ui.column({ gap = 2, flexGrow = 1 }, {
+        ui.label({ text = "Work tailnet", fontWeight = "bold" }),
+        muted(row.status),
+      }),
+      ui.toggle({
+        key = "tailnet-" .. c.rev,
+        checked = row.checked,
+        enabled = not c.busy,
+        onChange = function(value)
+          run({ "workmode", "tailnet", value == "true" and "on" or "off" }, nil, false)
+        end,
+      }),
+    }),
+  }
+  if row.hint then
+    table.insert(children, muted(row.hint))
+  end
+  return card(children)
+end
+
 local function browserButton()
   local running = state.browser_running == true
   return ui.button({
@@ -207,6 +234,10 @@ render = function()
     local mail = mailCard()
     if mail then
       table.insert(children, mail)
+    end
+    local tailnet = tailnetCard()
+    if tailnet then
+      table.insert(children, tailnet)
     end
     table.insert(children, browserButton())
     local err = c.err or v.errorLine(state, fmtTime)

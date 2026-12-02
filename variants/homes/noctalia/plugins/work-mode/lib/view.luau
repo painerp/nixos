@@ -140,4 +140,26 @@ function M.settingsArgs(count, notify)
   return { "workmode", "mail-settings", "--count", count and "on" or "off", "--notify", notify and "on" or "off" }
 end
 
+local TAILNET_LOGIN = "tailscale --socket=$XDG_RUNTIME_DIR/tailscale-work/tailscaled.sock up --shields-up"
+
+function M.tailnetRow(state)
+  local t = state.tailnet
+  if not t then
+    return nil
+  end
+  if not t.active then
+    return { status = "Off", checked = false, hint = t.error and t.error.message or nil }
+  end
+  if t.backend == "Running" then
+    return { status = "Connected", checked = true }
+  end
+  if t.backend == "NeedsLogin" then
+    return { status = "Login needed", checked = true, hint = TAILNET_LOGIN }
+  end
+  if t.backend == "NeedsMachineAuth" then
+    return { status = "Waiting for approval", checked = true }
+  end
+  return { status = "Starting…", checked = true }
+end
+
 return M

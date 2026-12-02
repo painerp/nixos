@@ -108,4 +108,19 @@ for _, part in ipairs(parts) do
 end
 assert(#v.mailParts({}, stubUi) == 0)
 
+local LOGIN = "tailscale --socket=$XDG_RUNTIME_DIR/tailscale-work/tailscaled.sock up --shields-up"
+assert(v.tailnetRow({}) == nil)
+local row = v.tailnetRow({ tailnet = { active = true, backend = "Running", manual = false } })
+assert(row.status == "Connected" and row.checked == true and row.hint == nil)
+row = v.tailnetRow({ tailnet = { active = true, backend = "NeedsLogin" } })
+assert(row.status == "Login needed" and row.hint == LOGIN and row.checked == true)
+row = v.tailnetRow({ tailnet = { active = true, backend = "NeedsMachineAuth" } })
+assert(row.status == "Waiting for approval")
+row = v.tailnetRow({ tailnet = { active = true, backend = "Starting" } })
+assert(row.status == "Starting…")
+row = v.tailnetRow({ tailnet = { active = false, backend = nil } })
+assert(row.status == "Off" and row.checked == false and row.hint == nil)
+row = v.tailnetRow({ tailnet = { active = false, error = { kind = "api", message = "tailscale-work failed to start" } } })
+assert(row.status == "Off" and row.hint == "tailscale-work failed to start")
+
 print("ok")
