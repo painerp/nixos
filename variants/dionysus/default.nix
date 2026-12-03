@@ -23,6 +23,7 @@
       credentials-file = secrets.dev-workmode-credentials;
       attendance-writes = true;
       tailnet.enable = true;
+      bitwarden.enable = true;
       mail = {
         enable = true;
         token-file = secrets.dev-workmode-mailflow-token;

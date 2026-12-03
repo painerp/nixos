@@ -22,6 +22,9 @@ let
       attendance_writes = cfg.attendance-writes;
       presence_messages = cfg.presence-messages;
     }
+    // lib.optionalAttrs cfg.bitwarden.enable {
+      work_units = [ "bitwarden-work.service" ];
+    }
     // lib.optionalAttrs cfg.tailnet.enable {
       tailnet = {
         unit = "tailscale-work.service";
@@ -38,6 +41,21 @@ let
 in
 {
   home.packages = [ workmode ];
+
+  systemd.user.services.bitwarden-work = lib.mkIf cfg.bitwarden.enable {
+    Unit = {
+      Description = "Bitwarden for the work account (work ssh agent)";
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.bitwarden-desktop}/bin/bitwarden";
+      Environment = [
+        "BITWARDEN_APPDATA_DIR=%h/.local/share/bitwarden-work"
+        "BITWARDEN_SSH_AUTH_SOCK=%t/bitwarden-work-ssh.sock"
+      ];
+      Restart = "on-failure";
+    };
+  };
 
   systemd.user.services.tailscale-work = lib.mkIf cfg.tailnet.enable {
     Unit.Description = "Work tailnet (userspace tailscaled)";

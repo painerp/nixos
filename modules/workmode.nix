@@ -70,6 +70,10 @@ in
       default = false;
       description = "Allow real Zoho check-in and check-out.";
     };
+    bitwarden.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+    };
     tailnet = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -112,10 +116,17 @@ in
     };
     networking.firewall.allowedUDPPorts = lib.mkIf cfg.tailnet.enable [ cfg.tailnet.udp-port ];
     programs.ssh.extraConfig = lib.mkIf cfg.tailnet.enable (
-      lib.mkAfter ''
-        Match exec "${workmode} tailnet is-work %h 2>/dev/null"
-          ProxyCommand ${workmode} tailnet nc %h %p
-      ''
+      lib.mkAfter (
+        lib.concatStringsSep "\n  " (
+          [
+            "Match exec \"${workmode} tailnet is-work %h 2>/dev/null\""
+            "ProxyCommand ${workmode} tailnet nc %h %p"
+            "User root"
+          ]
+          ++ lib.optional cfg.bitwarden.enable "IdentityAgent \${XDG_RUNTIME_DIR}/bitwarden-work-ssh.sock"
+        )
+        + "\n"
+      )
     );
     age.secrets.workmode-mailflow-token = lib.mkIf cfg.mail.enable {
       file = cfg.mail.token-file;
