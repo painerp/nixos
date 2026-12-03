@@ -113,7 +113,7 @@ local function statusCard()
         end or nil,
       }, {
         ui.box({ width = 9, height = 9, radius = 4.5, fill = v.presenceColor(code) }),
-        ui.label({ text = v.presenceLabel(code), flexGrow = 1, maxLines = 1 }),
+        ui.label({ text = v.presenceLabel(code), fontSize = 12, flexGrow = 1, maxLines = 1 }),
         selected and ui.glyph({ name = "check", color = "primary", size = 14 }) or ui.box({ width = 14, height = 14 }),
       })
     )
