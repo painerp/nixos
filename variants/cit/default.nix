@@ -37,7 +37,7 @@
     authentik = {
       enable = true;
       subdomain = "auth";
-      version = "2026.8.7";
+      version = "2026.11.0";
       env-file = secrets.cit-authentik-env;
       postgres.env-file = secrets.cit-authentik-pg-env;
     };
