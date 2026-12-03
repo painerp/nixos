@@ -58,7 +58,7 @@ in
       type = lib.types.attrsOf lib.types.str;
       default = {
         available = "Verfügbar";
-        busy = "Bei der Arbeit";
+        busy = "Beschäftigt";
         away = "Abwesend";
         dnd = "Nicht stören";
         invisible = "Unsichtbar";
