@@ -48,7 +48,9 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${pkgs.bitwarden-desktop}/bin/bitwarden";
+      ExecStart =
+        "${pkgs.bitwarden-desktop}/bin/bitwarden"
+        + lib.optionalString cfg.tailnet.enable " --proxy-server=socks5://127.0.0.1:1055";
       Environment = [
         "BITWARDEN_APPDATA_DIR=%h/.local/share/bitwarden-work"
         "BITWARDEN_SSH_AUTH_SOCK=%t/bitwarden-work-ssh.sock"
