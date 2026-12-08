@@ -27,7 +27,7 @@ in
     authentik = {
       enable = true;
       proxy = true;
-      version = "2026.8.7";
+      version = "2026.11.0";
       extra-headers = "authorization";
       env-file = secrets.arr-authentik-proxy-env;
     };

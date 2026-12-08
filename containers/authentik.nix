@@ -29,6 +29,7 @@ let
     AUTHENTIK_POSTGRESQL__HOST = "authentik-pg";
     AUTHENTIK_POSTGRESQL__USER = "authentik";
     AUTHENTIK_POSTGRESQL__NAME = "authentik";
+    AUTHENTIK_WEB__BASE_URL = "https://${cfg.subdomain}.${config.server.domain}";
   };
   default-version = "latest";
 in
