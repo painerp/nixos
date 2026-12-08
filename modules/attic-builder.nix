@@ -168,7 +168,7 @@ let
         else
           # Register GC root after successful push
           echo "  Registering GC root for $system..."
-          if [ "$system" != "run" ]; then
+          if [ "$system" != "spr" ]; then
             mkdir -p /nix/var/nix/gcroots/attic-builder
             ln -sf "$RESULT" "/nix/var/nix/gcroots/attic-builder/$system"
             echo "  ✓ Created GC root symlink"
@@ -239,7 +239,7 @@ in
         "gra"
         "gam"
         "arr"
-        "run"
+        "spr"
         "log"
       ];
       description = ''
@@ -416,7 +416,7 @@ in
 
         if [ $EXIT_CODE -eq 0 ]; then
           echo "Build completed successfully"
-          nixos-rebuild switch --flake "/etc/nixos#run" --no-write-lock-file
+          nixos-rebuild switch --flake "/etc/nixos#${config.system.flake}" --no-write-lock-file
         else
           echo "Build failed with exit code $EXIT_CODE"
           send_failure_email

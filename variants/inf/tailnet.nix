@@ -14,6 +14,5 @@
       "truenas"
     ];
     nixfpi.ports = [ "tcp:443" ];
-    nixjbx.ports = [ "tcp:443" ];
   };
 }

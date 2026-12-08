@@ -31,14 +31,14 @@
     forgejo-runner = {
       enable = true;
       version = "13.3.0";
-      config-file = secrets.run-forgejo-runner-yml;
+      config-file = secrets.spr-forgejo-runner-yml;
     };
     renovate = {
       enable = true;
       platform = "forgejo";
       ssh = true;
       timer = "1h";
-      env-file = secrets.run-renovate-env;
+      env-file = secrets.spr-renovate-env;
     };
     monitoring.alloy.enable = true;
     watchtower = {

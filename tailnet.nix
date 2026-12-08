@@ -85,8 +85,8 @@ rec {
       ) (builtins.groupBy (p: p.dst) pairs);
     in
     # policy tests can't see traefik grants
-    if !builtins.elem "nixrun" (result.nixcit.forgejo or [ ]) then
-      throw "tailnet: nixrun (CI runner) must keep the forgejo router on nixcit"
+    if !builtins.elem "nixspr" (result.nixcit.forgejo or [ ]) then
+      throw "tailnet: nixspr (CI runner) must keep the forgejo router on nixcit"
     else
       result;
 
@@ -249,7 +249,7 @@ rec {
     tests = [
       # CI runner -> forgejo
       {
-        src = "nixrun";
+        src = "nixspr";
         accept = [ "nixcit:443" ];
       }
       {

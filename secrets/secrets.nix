@@ -3,10 +3,9 @@ let
   users = [ nix-master ];
 
   fpi = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK8dY2H07Px6Dh64JT7YANAWFgbFpu1KDJhwPv216Rsr";
-  jbx = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPwNnBrvLYanuWqr1PUEI97pmsXCTDPdcp/N8+ozYkZn";
   sex = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILo/lgKIJDIW3iRLAjkBfSKsa9y5l3wJLB21X7MCssay";
   log = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC2TuNrV3HTsPpPg2f3ziB2Iug4rqOvvi078DsBe/5GP";
-  run = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDukRN3AKfGtGhjagYmCu3U8rr0Mh/FywyJDA2GN8iPE";
+  spr = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPwNnBrvLYanuWqr1PUEI97pmsXCTDPdcp/N8+ozYkZn";
   inf = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID+uAHS+HxLB0UnSoi64GYFO4KE9ypNdiL0AR6+R5sKN";
   gra = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINBDDnSDmPNDQemH321BQZSxBESYZRE6mzXEJCTtdxtJ";
   gam = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEbkOe5w4Tj2hEkG2HdL4UqbwC7kVmS7Z4IsMgQvUcQD";
@@ -19,9 +18,8 @@ let
   demeter = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM3rWgNK9oXQ8BavFG7HfGBZNPeereDeBJc8hrfEqduF";
   systems = [
     fpi
-    jbx
     log
-    run
+    spr
     inf
     gam
     cit
@@ -51,10 +49,8 @@ in
     inf
     arr
     sex
-    run
+    spr
   ];
-
-  "jbx/wifi.age".publicKeys = users ++ [ jbx ];
 
   "fpi/wifi.age".publicKeys = users ++ [ fpi ];
   "fpi/yt2atv.env.age".publicKeys = users ++ [ fpi ];
@@ -108,8 +104,8 @@ in
   "arr/gluetun.env.age".publicKeys = users ++ [ arr ];
   "arr/rndlm.env.age".publicKeys = users ++ [ arr ];
 
-  "run/forgejo-runner.yml.age".publicKeys = users ++ [ run ];
-  "run/renovate.env.age".publicKeys = users ++ [ run ];
+  "spr/forgejo-runner.yml.age".publicKeys = users ++ [ spr ];
+  "spr/renovate.env.age".publicKeys = users ++ [ spr ];
 
   "log/authentik-proxy.env.age".publicKeys = users ++ [ log ];
   "log/grafana.env.age".publicKeys = users ++ [ log ];

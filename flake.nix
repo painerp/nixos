@@ -150,7 +150,7 @@
           system = "aarch64-linux";
         };
         sex = mkServer { name = "sex"; };
-        run = mkServer { name = "run"; };
+        spr = mkServer { name = "spr"; };
         log = mkServer { name = "log"; };
         cit = mkServer { name = "cit"; };
         inf = mkServer { name = "inf"; };
@@ -163,12 +163,6 @@
         };
         gam = mkServer { name = "gam"; };
         arr = mkServer { name = "arr"; };
-        jbx = mkServer {
-          name = "jbx";
-          pkgConfig = {
-            config.allowUnfree = true;
-          };
-        };
 
         # Desktops
         kronos = mkDesktop { name = "kronos"; };

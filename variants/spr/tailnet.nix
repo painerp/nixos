@@ -1,5 +1,5 @@
 {
-  ip = "100.113.149.64";
+  ip = "100.103.104.35";
   outgoing = {
     nixcit.routers = [ "forgejo" ];
   };
