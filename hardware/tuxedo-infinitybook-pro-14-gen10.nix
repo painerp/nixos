@@ -32,7 +32,7 @@
     loader = {
       systemd-boot = {
         enable = true;
-        configurationLimit = 30;
+        configurationLimit = 10;
       };
       efi.canTouchEfiVariables = true;
     };
