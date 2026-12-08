@@ -29,11 +29,13 @@ in
       enable = true;
       nssmdns4 = true;
       openFirewall = true;
-      denyInterfaces = [ config.services.tailscale.interfaceName ];
-      publish = {
-        enable = true;
-        addresses = true;
-        userServices = true;
+      settings = {
+        server.deny-interfaces = [ config.services.tailscale.interfaceName ];
+        publish = {
+          disable-publishing = false;
+          disable-user-service-publishing = false;
+          publish-addresses = true;
+        };
       };
     };
 
