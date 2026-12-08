@@ -165,6 +165,7 @@ in
           [
             anydesk
             direnv
+            forgejo-cli
             llm-agents.claude-code
             llm-agents.codex
             ungoogled-chromium
