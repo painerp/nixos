@@ -1,7 +1,7 @@
 {
   description = "system config";
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     arion = {
@@ -32,7 +32,7 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -73,8 +73,6 @@
       ];
       desktop-overlays = [
         (import ./overlays/btop.nix { })
-        (import ./overlays/tuxedo-drivers.nix { })
-        (import ./overlays/yt-dlp.nix { inherit nixpkgs-unstable; })
         inputs.llm-agents.overlays.shared-nixpkgs
       ];
       desktop-insecure-packages = [ ];

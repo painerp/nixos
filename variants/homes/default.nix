@@ -113,7 +113,7 @@ in
 
   qt = {
     enable = true;
-    platformTheme.name = "gtk";
+    platformTheme.name = "gtk3";
     style.name = "adwaita-dark";
   };
 
@@ -127,8 +127,9 @@ in
       papirus-folders
     ];
     pointerCursor = cursor-theme // {
+      enable = true;
       gtk.enable = true;
     };
-    stateVersion = "26.05";
+    stateVersion = "26.11";
   };
 }

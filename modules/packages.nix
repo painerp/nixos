@@ -177,10 +177,10 @@ in
               python-pkgs.requests
             ]))
             tokei
-            jetbrains.webstorm
-            jetbrains.rust-rover
-            jetbrains.pycharm
-            jetbrains.idea
+            webstorm
+            rust-rover
+            pycharm
+            intellij-idea
             eduvpn-client
             pkgs-unstable.pince
           ]

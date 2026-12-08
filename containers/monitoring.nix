@@ -3,7 +3,7 @@
 let
   cfg = config.server.monitoring;
   nixlog = (import ../tailnet.nix).hosts.nixlog;
-  crowdsecMetrics = config.services.crowdsec.settings.general.prometheus;
+  crowdsecMetrics = config.services.crowdsec.settings.config.prometheus;
   bouncerMetrics = config.services.crowdsec-firewall-bouncer.settings.prometheus;
   alloyConfig = ''
     // Logs: systemd journal collection
