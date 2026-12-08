@@ -33,7 +33,7 @@ in
           "crowdsecurity/jellyfin-whitelist"
         ];
       };
-      localConfig = {
+      settings = {
         acquisitions = [
           {
             source = "journalctl";
@@ -63,14 +63,19 @@ in
             };
           }
         ];
-      };
-      settings = {
-        general.api.server = {
-          enable = true;
-          disable_usage_metrics_export = true;
+        config = {
+          # 26.05's data dir, holds the database, hub and credentials
+          config_paths.data_dir = "/var/lib/crowdsec/state";
+          db_config.use_wal = true;
+          api.server = {
+            disable_usage_metrics_export = true;
+            online_client.credentials_path = "/var/lib/crowdsec/state/online_api_credentials.yaml";
+          };
+          prometheus = {
+            listen_addr = "127.0.0.1";
+            listen_port = 6060;
+          };
         };
-        lapi.credentialsFile = "/var/lib/crowdsec/state/local_api_credentials.yaml";
-        capi.credentialsFile = "/var/lib/crowdsec/state/online_api_credentials.yaml";
       };
     };
 
@@ -87,53 +92,18 @@ in
       };
     };
 
-    # cscli defaults to this path, nixpkgs only passes it to its own units via -c
-    environment.etc."crowdsec/config.yaml".source =
-      (pkgs.formats.yaml { }).generate "crowdsec.yaml"
-        config.services.crowdsec.settings.general;
+    # upstream's tmpfiles dir fails on the /var/lib/private symlink our 26.05 StateDirectory left behind
+    systemd.tmpfiles.settings."10-crowdsec-firewall-bouncer" = lib.mkForce { };
 
     systemd.services = {
-      crowdsec = {
-        # nixpkgs clears the unit path, the journalctl datasource needs journalctl
-        path = lib.mkForce [ config.systemd.package ];
-        serviceConfig.BindReadOnlyPaths = lib.mkIf traefik [
-          "-${config.lib.server.mkConfigDir "traefik/logs"}:/var/log/traefik"
-        ];
-      };
+      crowdsec.serviceConfig.BindReadOnlyPaths = lib.mkIf traefik [
+        "-${config.lib.server.mkConfigDir "traefik/logs"}:/var/log/traefik"
+      ];
 
-      crowdsec-update-hub.serviceConfig = {
-        ExecStart = lib.mkForce [
-          "${cscli} --error hub update"
-          "${cscli} --error hub upgrade"
-        ];
-        # upstream reloads, but the crowdsec unit has no ExecReload and this unit is unprivileged
-        ExecStartPost = lib.mkForce "+${config.systemd.package}/bin/systemctl try-restart crowdsec.service";
-      };
-
-      # upstream's setup runs `machines add` before `capi register`, which fails while these credentials don't exist yet
-      crowdsec-capi-register = {
-        description = "Register crowdsec with the central API";
-        wantedBy = [ "crowdsec.service" ];
-        before = [ "crowdsec.service" ];
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        unitConfig.ConditionPathExists = "!${config.services.crowdsec.settings.capi.credentialsFile}";
-        serviceConfig = {
-          Type = "oneshot";
-          User = config.services.crowdsec.user;
-          Group = config.services.crowdsec.group;
-          ExecStart = "${cscli} capi register";
-        };
-      };
-
-      crowdsec-firewall-bouncer-register.serviceConfig = {
-        # upstream also lists crowdsec, which DynamicUser would move to /var/lib/private
-        StateDirectory = lib.mkForce "crowdsec-firewall-bouncer-register";
-        ReadWritePaths = [ "/var/lib/crowdsec" ];
-      };
+      crowdsec-firewall-bouncer-register.serviceConfig.StateDirectory = "crowdsec-firewall-bouncer-register";
 
       crowdsec-firewall-bouncer = {
-        after = [ "crowdsec-firewall-bouncer-register.service" ] ++ lib.optional docker "docker.service";
+        after = lib.optional docker "docker.service";
         partOf = lib.optional docker "docker.service";
         wantedBy = lib.optional docker "docker.service";
         serviceConfig = {

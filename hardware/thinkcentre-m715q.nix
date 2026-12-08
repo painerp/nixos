@@ -41,10 +41,10 @@
     };
   };
 
-  services.journald.extraConfig = ''
-    Storage=persistent
-    SystemMaxUse=500M
-  '';
+  services.journald.settings.Journal = {
+    Storage = "persistent";
+    SystemMaxUse = "500M";
+  };
 
   security.rtkit.enable = true;
   modules.pipewire.enable = true;
