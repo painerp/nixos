@@ -153,7 +153,16 @@ in
       ++ (
         if cfg.communication then
           [
-            pkgs-unstable.teamspeak6-client
+            # shortcut: teamspeak removed the beta5.2 download, drop once nixpkgs-unstable ships beta5.3
+            (pkgs-unstable.teamspeak6-client.overrideAttrs (
+              finalAttrs: _: {
+                version = "6.0.0-beta5.3";
+                src = fetchurl {
+                  url = "https://files.teamspeak-services.com/pre_releases/client/${finalAttrs.version}/teamspeak-client.tar.xz";
+                  hash = "sha256-huSjPe8suSKbhvvaNLsRKYVfu76YcM6oIUGZFL83jTU=";
+                };
+              }
+            ))
             vesktop
             signal-desktop
           ]
