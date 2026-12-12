@@ -48,6 +48,10 @@ let
           certResolver = "hetzner";
         };
         http3.advertisedPort = 443;
+      }
+      # attic uploads multi-GiB NARs in one request, traefik v3 cuts every request after 60s by default
+      // lib.optionalAttrs config.server.attic.enable {
+        transport.respondingTimeouts.readTimeout = "0s";
       };
       metrics.address = ":20003";
     }
