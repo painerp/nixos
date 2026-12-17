@@ -8,6 +8,7 @@
       enable = true;
       rewrite-bip = true;
     };
+    epson-wf2630.enable = true;
     hyprland = {
       enable = true;
       monitors = [
