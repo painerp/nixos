@@ -31,7 +31,7 @@ in
     authentik = {
       enable = true;
       proxy = true;
-      version = "2026.11.0";
+      version = "2026.11.1";
       env-file = secrets.gra-authentik-proxy-env;
     };
     nextcloud = {
