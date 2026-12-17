@@ -22,7 +22,7 @@
     subdomain = "local";
     agentmemory = {
       enable = true;
-      version = "0.9.35";
+      version = "0.9.37";
       env-file = secrets.inf-agentmemory-env;
       provider.env-file = secrets.inf-agentmemory-provider-env;
     };
