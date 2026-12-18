@@ -91,7 +91,11 @@ in
           ];
           environment = default-env;
           env_file = [ config.age.secrets.immich-env.path ];
-          volumes = [ "/etc/localtime:/etc/localtime:ro" ] ++ cfg.volumes;
+          volumes = [
+            "/etc/localtime:/etc/localtime:ro"
+            "${config-dir}/cache:/cache"
+          ]
+          ++ cfg.volumes;
           depends_on = [
             "database"
             "redis"
