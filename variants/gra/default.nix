@@ -74,7 +74,7 @@ in
       env-file = secrets.gra-immich-env;
       redis.image = "docker.io/valkey/valkey:9@sha256:4963247afc4cd33c7d3b2d2816b9f7f8eeebab148d29056c2ca4d7cbc966f2d9";
       postgres = {
-        image = "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23";
+        image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade@sha256:03b67618e02a099912e96f000ba67774100c86f3c44e84db45bab538fb8dc7e4";
         env-file = secrets.gra-immich-pg-env;
       };
     };
