@@ -101,7 +101,7 @@
     };
     vaultwarden = {
       enable = true;
-      version = "1.37.5";
+      version = "1.38.0";
       env-file = secrets.cit-vaultwarden-env;
     };
     watchtower.enable = true;
