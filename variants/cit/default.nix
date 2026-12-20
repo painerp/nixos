@@ -65,7 +65,7 @@
     forgejo = {
       enable = true;
       subdomain = "git";
-      version = "17.0.3";
+      version = "17.0.4";
       auth = false;
     };
     home-assistant = {
