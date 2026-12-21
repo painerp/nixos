@@ -36,7 +36,7 @@ in
     short-subdomain = true;
     adguardhome = {
       enable = true;
-      version = "v1.0.2";
+      version = "v1.0.3";
     };
     authentik = {
       enable = true;
