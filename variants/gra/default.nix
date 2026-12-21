@@ -66,7 +66,7 @@ in
     immich = {
       enable = true;
       auth = false;
-      version = "v4.0.0";
+      version = "v4.0.1";
       volumes = [
         "/mnt/immich:/data"
         "/mnt/nextcloud/data/painerp/files/Bilder:/library"
