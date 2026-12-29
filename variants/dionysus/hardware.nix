@@ -20,6 +20,13 @@
     fsType = "btrfs";
   };
 
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 16 * 1024;
+    }
+  ];
+
   boot.initrd.luks.devices = {
     "luks-c7261900-049b-433c-8c8b-d96d9a68a9d6".device =
       "/dev/disk/by-uuid/c7261900-049b-433c-8c8b-d96d9a68a9d6";
